@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, standalone-windows]   # the second one only until this branch is a pull request
+    branches: [main]
   pull_request:
   workflow_call:
 
