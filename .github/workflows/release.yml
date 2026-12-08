@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.9.0 (or create a release with a new tag on GitHub) to publish a version.
+# To publish a version: push a tag like v0.9.0, or publish a release with that new tag on the Releases page.
+# Either way this builds the installer, tests it on Windows and attaches it to the release.
 on:
   push:
     tags: ['v*.*.*']
@@ -39,6 +40,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dist
-          pre=""; case "$GITHUB_REF_NAME" in v0.*) pre="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "Constellation $GITHUB_REF_NAME" --generate-notes $pre
+          # The tag can come from "git push origin v0.9.0" or from publishing a release with a new tag on the
+          # Releases page. In the second case the release is already there: add the installer to it.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            pre=""; case "$GITHUB_REF_NAME" in v0.*) pre="--prerelease";; esac
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "Constellation $GITHUB_REF_NAME" --generate-notes $pre
+          fi
