@@ -3,8 +3,9 @@
 A local "single pane of glass" for student outreach: Salesforce (roster, logging, and Canvas grades/hours
 as synced into your Salesforce report), Google Calendar (read-only), Gmail/Vonage/TextRequest hand-offs,
 and your own documents.
-Runs in Docker Desktop on your own machine at http://localhost. No AI anywhere. No telemetry.
-Listens on 127.0.0.1 only.
+A normal Windows app with its own installer: no Docker, no administrator rights. It runs on your own PC at
+http://localhost and opens in your own Chrome, so your Chrome sign-ins and extensions work inside it.
+No AI anywhere. No telemetry. It answers this computer only.
 
 ## Before you install
 Constellation connects to apps you already use. Sign in to the ones you use **first**, in Chrome, on this computer.
@@ -18,41 +19,50 @@ Setup goes smoothly when they are ready, and the buttons fail quietly when they 
 - **Vonage**: the desktop app is installed and you are signed in.
 - **Google Calendar** (optional): the Google OAuth client JSON file from a teammate.
 
-Don't use one of them? Skip its step in the installer.
+Don't use one of them? Skip its step in setup.
 
-## Install or update (Windows)
-1. Download the latest `Constellation-vX.Y.Z.zip` from this repository's **Releases** page, then extract it
-   (right-click → Extract All).
-2. Double-click **Install Constellation.cmd**. If Windows shows "Windows protected your PC", click **More info**,
-   then **Run anyway** (the file is a plain script you can open in Notepad).
+## Install or update (Windows 10 or 11)
+1. Download the latest `Constellation-Setup-X.Y.Z.exe` from this repository's **Releases** page.
+2. Double-click it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**
+   (the installer is not code-signed yet).
+3. Click **Install**. It copies the program in a few seconds and asks for no administrator password.
 
-A setup window opens. It is one small step per page, and everything is set up right there:
+Then the setup window opens. It is one small step per page, and everything is set up right there:
 1. **Welcome**: a short list of what to sign in to before you start (the list above).
 2. **About you**: first name and work email.
 3. **Your students**: a teammate's setup file, your own report link, or practice students.
-4. **Two tools**: checks Docker Desktop and the Salesforce sign-in tool. It installs what is missing and starts
-   Docker Desktop for you.
+4. **Salesforce tool**: checks for Salesforce's own sign-in tool and installs it if it is missing. The page moves on
+   by itself when the tool is there.
 5. **Salesforce sign-in**: opens Salesforce's own page in your browser.
-6. **Install**: copies the app to `C:\Users\<you>\Constellation`, builds and starts it, reads your student report and
-   matches its columns (name, phone, email), adds the desktop icon.
+6. **Start**: writes your settings, starts Constellation, reads your student report and matches its columns
+   (name, phone, email). Less than a minute, nothing to do.
 7. **Calls**: do you call with Vonage? Test a call, or Skip.
 8. **Texts**: do you text with Text Request? Add the Chrome extension and sign in on the Text Request website, or Skip.
 9. **Calendar**: do you want Google Calendar? Choose the Google OAuth client JSON file and click Connect, or Skip.
 10. **Done**: a short list of what is set up. Click **Open Constellation**. It opens on your dashboard, which
     starts empty with one button: **Add a dashboard**.
 
-Anything you skip stays available in the app under **Settings**. Answers are saved as you go, so if Docker needs a
-restart you just run the installer again.
+Practice students skip steps 4 and 5. Anything you skip stays available in the app under **Settings**. Answers are
+saved as you go, so you can close the window and carry on later from **Constellation setup** in the Start menu.
 
-Run it again any time to update. An update shows Welcome, the tool check, a sign-in check and Install, plus any of
-Calls, Texts and Calendar that are not connected yet (tick the box on the first page to see all three again). It never
-replaces your `config\config.yaml`, `.env`, `data\` or `secrets\`.
+**To update**, run the newer `Constellation-Setup` file. It replaces the program and never touches your
+`config\config.yaml`, `.env`, `data\` or `secrets\`. The setup window then shows Welcome, a sign-in check and Start,
+plus any of Calls, Texts and Calendar that are not connected yet (tick the box on the first page to see all three again).
 
-If the setup window can't open, a text version runs instead (`tools\install.ps1`).
-A log of the last run is in `%TEMP%\constellation-setup.log`.
+**To remove it**: Windows Settings → Apps → Installed apps → Constellation → Uninstall. Your own files in
+`C:\Users\<you>\Constellation` are kept; delete that folder yourself if you want them gone too.
+
+A log of the last setup run is in `%TEMP%\constellation-setup.log`.
+
+### Coming from the Docker version (0.8 and older)
+Just run `Constellation-Setup`. Your settings, dashboards, history and sign-ins stay where they are and are used as
+they are. Setup switches off the old container (have Docker Desktop running that one time, so it can) and moves the
+old program files into `C:\Users\<you>\Constellation\old-docker-version`, which you can delete. After that you
+no longer need Docker Desktop for Constellation.
 
 ## Daily use
-Double-click the **Constellation** desktop icon (starts Docker Desktop and the app if needed).
+Double-click the **Constellation** icon on your desktop or in the Start menu. Constellation also starts quietly
+when you sign in to Windows, so http://localhost is there whenever you want it.
 
 The menu on the left has four pages to start with, and each one starts empty with a single button:
 - **Dashboard**: click **Add a dashboard**. A dashboard shows ONE Salesforce report: up to six charts on top (pie,
@@ -109,7 +119,7 @@ The installer and Settings keep their wording short on purpose. This is the long
 ### Salesforce sign-in
 - You sign in on Salesforce's own page, through Salesforce's own command-line tool. Your password never goes into
   Constellation, and Constellation can only see and do what your own Salesforce account can.
-- To sign in again or as someone else: run **Install Constellation** again, or in PowerShell run
+- To sign in again or as someone else: open **Constellation setup** from the Start menu, or in PowerShell run
   `sf org login web --alias work-org --instance-url https://yourschool.my.salesforce.com`, then Settings →
   Salesforce sign-in → **Find my sign-in**.
 - Practice safely: Settings → Salesforce sign-in → pick **demo**. Made-up students, nothing reaches Salesforce.
@@ -159,30 +169,45 @@ The installer and Settings keep their wording short on purpose. This is the long
 - No file? Skip it. Everything else works without the calendar.
 - To disconnect: Calendar → **Disconnect**, or remove "Constellation" at https://myaccount.google.com/permissions
 
-## Files (in C:\Users\<you>\Constellation)
+## Where things are
+The program is in `C:\Users\<you>\AppData\Local\Programs\Constellation`. The installer replaces it on every update.
+- `runtime\constellation.exe` is the official Node.js for Windows under another name, so it is easy to spot in
+  Task Manager. It runs the app in `app\`.
+- `tools\` holds the setup window (`setup.ps1`) and what the icon runs (`start.ps1`).
+
+Your own files are in `C:\Users\<you>\Constellation`. Nothing replaces them.
+
 | Path | What |
 |---|---|
 | `config\config.yaml` | Starting settings. Edits apply on browser refresh. |
 | `data\settings.json` | What you changed in Settings, your dashboards and menu items. Wins over config.yaml. |
-| `.env` | Machine settings: `TZ_NAME` (set by the installer), optional `DASH_PORT=8080`. |
-| `secrets\google-oauth-client.json` | Google sign-in client (Calendar). Never in the image. |
-| `data\` | Queues, history, failed logs, caches, Google sign-in token. |
+| `.env` | Only if needed: `DASH_PORT=8080` when another program already uses http://localhost. |
+| `secrets\google-oauth-client.json` | Google sign-in client (Calendar). |
+| `data\` | Queues, history, failed logs, caches, Google sign-in token, and `server.log`. |
 
 ## Switch Salesforce org
 Settings → Salesforce sign-in → pick the sign-in (or demo) → Save.
 New org sign-in: `sf org login web --alias <org>` in PowerShell, then **Find my sign-in** in that card.
 
 ## How sign-ins are kept
-- Salesforce: your `.sfdx` folder is mounted read-only; the container copies the login into memory at start.
+- Salesforce: by Salesforce's own sign-in tool, in the `.sfdx` folder of your Windows user. Constellation reads it
+  from there and never sees your password.
 - Google: the refresh token is stored in `data\calendar\token.json` (only on your machine).
 Tokens are never logged.
 
-## Troubleshooting (PowerShell, in the Constellation folder)
-- `docker compose logs --tail 30`: server log (no tokens).
+## Troubleshooting
+- The icon says Constellation did not start: look at `C:\Users\<you>\Constellation\data\server.log` (no tokens in it).
 - http://localhost/api/salesforce/whoami · http://localhost/api/salesforce/columns · http://localhost/api/health
-- Port 80 busy: the installer switches to 8080 by itself. By hand: add `DASH_PORT=8080` to `.env`, run the installer again.
-- Docker Desktop won't start from the installer: open Docker Desktop from the Start menu. The installer's Two tools
-  page keeps checking and moves on by itself once Docker is running.
+- Another program already uses http://localhost: setup moves Constellation to http://localhost:8080 by itself and
+  tells you on the last page. By hand: put `DASH_PORT=8080` in `.env`, then click the Constellation icon.
+- To stop it: end **constellation.exe** in Task Manager. The icon starts it again.
+- It should not start with Windows: Task Manager → Startup apps → Constellation → Disable.
+
+## Build the installer yourself
+On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version 0.9.0` writes
+`dist\Constellation-Setup-0.9.0.exe`. Every pull request builds it on GitHub and then installs it on a clean Windows
+machine, walks the setup window with practice students, restarts the app, updates it and uninstalls it
+(`build/windows/smoke.ps1`).
 
 ## License
 MIT. See [LICENSE](LICENSE). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

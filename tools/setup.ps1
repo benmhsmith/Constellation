@@ -1,15 +1,19 @@
 # Constellation setup wizard for Windows (Windows PowerShell 5.1 or PowerShell 7).
-# Started by "Install Constellation.cmd". One small step per page; safe to run again.
-# Everything is set up here: your name, students, Salesforce sign-in, the install itself, then calls (Vonage),
+# Opened by the installer (Constellation-Setup-x.y.z.exe) when it has copied the program, and later from the
+# Start menu ("Constellation setup"). One small step per page; safe to run again.
+# Everything is set up here: your name, students, Salesforce sign-in, starting Constellation, then calls (Vonage),
 # texts (Text Request) and Google Calendar. Each of those three can be skipped and done later in Settings.
-# It installs to C:\Users\<you>\Constellation and keeps your config.yaml, .env, data\ and secrets\.
+# The program is in $CstApp (AppData\Local\Programs\Constellation). Your own files stay in
+# C:\Users\<you>\Constellation: config\config.yaml, .env, data\ and secrets\. See tools\server.ps1.
 # ASCII only on purpose: Windows PowerShell 5.1 misreads non-ASCII in files without a BOM.
-# Exit codes: 0 = finished or closed by you, 3 = the window could not open (the .cmd then runs tools\install.ps1).
+# Exit codes: 0 = finished or closed by you, 1 = stopped unexpectedly, 3 = the window could not open.
+#   -SelfTest   used by the automated build check: walks every page with practice students, then closes.
+param([switch]$SelfTest)
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$Src  = Split-Path -Parent $PSScriptRoot
-$Dest = Join-Path $env:USERPROFILE 'Constellation'
+. (Join-Path $PSScriptRoot 'server.ps1')
+$Dest = $CstData
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $LogFile = Join-Path $env:TEMP 'constellation-setup.log'
 $DefaultUrl = 'https://login.salesforce.com'
@@ -22,6 +26,8 @@ function WriteText([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, $Ut
 try {
   Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml -ErrorAction Stop
 } catch {
+  # No window toolkit on this computer (very rare). Say so in a plain box, since this runs without a console.
+  try { [void](New-Object -ComObject WScript.Shell).Popup('The Constellation setup window could not open on this computer. Ask whoever helps you with Constellation.', 0, 'Constellation setup', 48) } catch { }
   exit 3
 }
 try { Set-Content -Path $LogFile -Value ('Constellation setup ' + (Get-Date).ToString('s')) -Encoding UTF8 } catch { }
@@ -184,20 +190,12 @@ $Xaml = @'
         </StackPanel>
 
         <StackPanel x:Name="P_Tools" Visibility="Collapsed">
-          <TextBlock Style="{StaticResource H1}" Text="Two tools Constellation needs"/>
-          <TextBlock Style="{StaticResource P}" Text="This page checks them for you and moves on by itself when both are ready. If one is missing, click its button."/>
-          <Border BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="4" Padding="16,14" Margin="0,18,0,0">
-            <StackPanel>
-              <TextBlock Text="Docker Desktop" FontSize="17" Foreground="#FFFFFF"/>
-              <TextBlock Style="{StaticResource Hint}" Text="Runs Constellation on this computer."/>
-              <TextBlock x:Name="Dk_Status" Style="{StaticResource P}" Text="Checking..."/>
-              <Button x:Name="B_Dk" Content="Install Docker Desktop" Margin="0,10,0,0" Visibility="Collapsed"/>
-            </StackPanel>
-          </Border>
-          <Border x:Name="Sf_Row" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="4" Padding="16,14" Margin="0,12,0,0">
+          <TextBlock Style="{StaticResource H1}" Text="One tool for signing in to Salesforce"/>
+          <TextBlock Style="{StaticResource P}" Text="This page checks for it and moves on by itself when it is there. If it is missing, click the button."/>
+          <Border x:Name="Sf_Row" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="4" Padding="16,14" Margin="0,18,0,0">
             <StackPanel>
               <TextBlock Text="Salesforce sign-in tool" FontSize="17" Foreground="#FFFFFF"/>
-              <TextBlock Style="{StaticResource Hint}" Text="Keeps your Salesforce sign-in, so Constellation never sees your password."/>
+              <TextBlock Style="{StaticResource Hint}" Text="Made by Salesforce. It keeps your sign-in, so Constellation never sees your password."/>
               <TextBlock x:Name="Sf_Status" Style="{StaticResource P}" Text="Checking..."/>
               <Button x:Name="B_Sf" Content="Install the Salesforce tool" Margin="0,10,0,0" Visibility="Collapsed"/>
             </StackPanel>
@@ -218,9 +216,9 @@ $Xaml = @'
         </StackPanel>
 
         <StackPanel x:Name="P_Install" Visibility="Collapsed">
-          <TextBlock Style="{StaticResource H1}" Text="Installing"/>
-          <TextBlock Style="{StaticResource P}" Text="Nothing to do on this page. The first time takes 1 to 3 minutes."/>
-          <ProgressBar x:Name="In_Bar" Height="6" Margin="0,24,0,0" Minimum="0" Maximum="5" Value="0" Background="#1AFFFFFF" Foreground="#FFFFFF" BorderThickness="0"/>
+          <TextBlock Style="{StaticResource H1}" Text="Starting Constellation"/>
+          <TextBlock Style="{StaticResource P}" Text="Nothing to do on this page. It takes less than a minute."/>
+          <ProgressBar x:Name="In_Bar" Height="6" Margin="0,24,0,0" Minimum="0" Maximum="4" Value="0" Background="#1AFFFFFF" Foreground="#FFFFFF" BorderThickness="0"/>
           <TextBlock x:Name="In_Step" Style="{StaticResource P}" Margin="0,14,0,0" FontSize="17" Foreground="#FFFFFF"/>
           <TextBlock x:Name="In_Log" Style="{StaticResource Hint}" FontFamily="Consolas"/>
           <TextBlock x:Name="In_Err" Style="{StaticResource Err}" Visibility="Collapsed"/>
@@ -272,7 +270,7 @@ $Xaml = @'
           <TextBlock Style="{StaticResource Lbl}" Text="WHAT IS SET UP"/>
           <StackPanel x:Name="Done_List" Margin="0,4,0,0"/>
           <TextBlock x:Name="Done_Warn" Style="{StaticResource Err}" Visibility="Collapsed"/>
-          <TextBlock Style="{StaticResource Hint}" Margin="0,20,0,0" Text="Anything you skipped is under Settings inside Constellation. Start it any time with the Constellation icon on your desktop."/>
+          <TextBlock Style="{StaticResource Hint}" Margin="0,20,0,0" Text="Anything you skipped is under Settings inside Constellation. Open it any time with the Constellation icon on your desktop or in the Start menu."/>
         </StackPanel>
       </Grid>
     </ScrollViewer>
@@ -296,11 +294,13 @@ try {
   $Win = [Windows.Markup.XamlReader]::Load($reader)
 } catch {
   Log ('Window failed to load: ' + $_.Exception.Message)
+  try { [void](New-Object -ComObject WScript.Shell).Popup(('The Constellation setup window could not open. Details: ' + $LogFile), 0, 'Constellation setup', 48) } catch { }
   exit 3
 }
+try { $ico = Join-Path $PSScriptRoot 'constellation.ico'; if (Test-Path -LiteralPath $ico) { $Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create((New-Object System.Uri($ico))) } } catch { }
 $UI = @{}
 foreach ($n in @('StepList', 'BtnBack', 'BtnSkip', 'BtnNext', 'Status', 'P_Welcome', 'W_Lead', 'W_Steps', 'C_Redo', 'P_You', 'T_Name', 'T_Email', 'You_Err', 'P_Students', 'R_Team', 'R_Own', 'R_Demo',
-    'Team_Box', 'B_Browse', 'Team_Info', 'Own_Box', 'T_Url', 'T_Report', 'Stu_Err', 'P_Tools', 'Dk_Status', 'B_Dk', 'Sf_Row', 'Sf_Status', 'B_Sf', 'B_Recheck', 'Tools_Note',
+    'Team_Box', 'B_Browse', 'Team_Info', 'Own_Box', 'T_Url', 'T_Report', 'Stu_Err', 'P_Tools', 'Sf_Row', 'Sf_Status', 'B_Sf', 'B_Recheck', 'Tools_Note',
     'P_SignIn', 'B_SignIn', 'B_SiCancel', 'Si_Status', 'Si_Note', 'P_Install', 'In_Bar', 'In_Step', 'In_Log', 'In_Err', 'B_Retry',
     'P_Calls', 'T_VoNum', 'B_VoTest', 'Vo_Status', 'P_Texts', 'B_TrStore', 'B_TrSite', 'Tr_Status',
     'P_Calendar', 'B_CalFile', 'Cal_File', 'B_CalConnect', 'B_CalCancel', 'Cal_Status', 'Cal_Note', 'P_Done', 'Done_Text', 'Done_List', 'Done_Warn')) {
@@ -319,10 +319,9 @@ $script:Index = 0
 $script:SignedInAs = ''
 $script:Base = 'http://localhost'
 $script:ToolsOk = $false
-$script:AutoTools = $false    # arriving at Two tools going forward: if nothing is missing, move straight on
-$script:TriedStart = $false   # Docker Desktop is started for you once; after that the button does it
-$script:Quiet = $false        # a background "is Docker running yet?" check is in flight
-$script:Installed = $false    # the Install page finished: Back no longer goes behind it
+$script:AutoTools = $false    # arriving at the Salesforce tool page going forward: if it is there, move straight on
+$script:Installed = $false    # the Start page finished: Back no longer goes behind it
+$script:PortNote = ''         # set when Constellation had to move to another address
 $script:CalOn = $true         # the calendar panel is switched on in config.yaml
 $script:CalConnected = $false
 $script:VoTested = $false
@@ -406,33 +405,6 @@ function LastLines([string]$t, [int]$n) {
 }
 
 # -- checks -----------------------------------------------------------
-function HasDocker { return [bool](Get-Command docker -ErrorAction SilentlyContinue) }
-function DockerOk { return ((RunTool 'docker info' 25).Code -eq 0) }
-# Where Docker Desktop itself lives. It is not always in Program Files (a per-user install is under AppData),
-# so look next to the docker command first, then the registry, the usual folders and the Start menu.
-function DockerExe {
-  $c = @()
-  try {
-    $cmd = Get-Command docker -ErrorAction SilentlyContinue
-    if ($cmd -and $cmd.Source) { $c += (Join-Path (Split-Path (Split-Path (Split-Path $cmd.Source))) 'Docker Desktop.exe') }
-  } catch { }
-  foreach ($k in @('HKLM:\SOFTWARE\Docker Inc.\Docker\1.0', 'HKCU:\SOFTWARE\Docker Inc.\Docker\1.0')) {
-    try { $v = (Get-ItemProperty -Path $k -ErrorAction Stop).AppPath; if ($v) { $c += (Join-Path ([string]$v) 'Docker Desktop.exe') } } catch { }
-  }
-  foreach ($root in @($env:ProgramFiles, $env:ProgramW6432)) { if ($root) { $c += (Join-Path $root 'Docker\Docker\Docker Desktop.exe') } }
-  if ($env:LOCALAPPDATA) {
-    $c += (Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe')
-    $c += (Join-Path $env:LOCALAPPDATA 'Docker\Docker Desktop.exe')
-  }
-  foreach ($f in $c) { if ($f -and (Test-Path -LiteralPath $f)) { return $f } }
-  foreach ($d in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'))) {
-    try {
-      $l = Get-ChildItem -Path $d -Recurse -Filter 'Docker Desktop.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1
-      if ($l) { return $l.FullName }
-    } catch { }
-  }
-  return ''
-}
 # A tool installed after this window opened isn't on its PATH yet: reload PATH, then look in the usual folders.
 function FindSf {
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -458,15 +430,6 @@ function SfLogin {
   if ($r.Out -match ('"alias":\s*"' + [regex]::Escape($S.Org) + '"')) { return $S.Org }
   return ''
 }
-function EnvValue([string]$name, [string]$def) {
-  $f = Join-Path $Dest '.env'
-  if (Test-Path $f) {
-    $m = [regex]::Match((ReadText $f), "(?m)^$name=(.*)$")
-    if ($m.Success) { return $m.Groups[1].Value.Trim() }
-  }
-  return $def
-}
-
 # -- talking to Constellation once it is running ----------------------
 # Returns @{ Ok; Data; Error }. Error is the app's own message when it sent one.
 function Api([string]$method, [string]$path, $body = $null, [int]$timeout = 30) {
@@ -520,7 +483,7 @@ function LoadConnected {
   }
 }
 
-# -- answers (so a restart for Docker doesn't lose anything) ----------
+# -- answers (so closing the window half way doesn't lose anything) ---
 function SaveAnswers {
   try {
     New-Item -ItemType Directory -Force $Dest | Out-Null
@@ -577,9 +540,9 @@ $Pages = @(
   @{ Id = 'Welcome'; Title = 'Welcome' },
   @{ Id = 'You'; Title = 'About you' },
   @{ Id = 'Students'; Title = 'Your students' },
-  @{ Id = 'Tools'; Title = 'Two tools' },
+  @{ Id = 'Tools'; Title = 'Salesforce tool' },
   @{ Id = 'SignIn'; Title = 'Salesforce sign-in' },
-  @{ Id = 'Install'; Title = 'Install' },
+  @{ Id = 'Install'; Title = 'Start' },
   @{ Id = 'Calls'; Title = 'Calls' },
   @{ Id = 'Texts'; Title = 'Texts' },
   @{ Id = 'Calendar'; Title = 'Calendar' },
@@ -589,7 +552,7 @@ $InstallIndex = 5
 function Redo { return ($UI.C_Redo.IsChecked -eq $true) }
 function PageOn([string]$id) {
   if ($id -eq 'You' -or $id -eq 'Students') { return (-not $Existing) }
-  if ($id -eq 'SignIn') { return ($S.Org -ne 'demo') }
+  if ($id -eq 'Tools' -or $id -eq 'SignIn') { return ($S.Org -ne 'demo') }
   # The three connection pages show until that thing is connected. An update skips the ones already done.
   if ($id -eq 'Calls') { return ((-not $script:Had.Vonage) -or (Redo)) }
   if ($id -eq 'Texts') { return ((-not $script:Had.Text) -or (Redo)) }
@@ -615,7 +578,7 @@ function DrawSteps {
   }
 }
 function SetNav([bool]$back, [bool]$next, [string]$label = 'Next', [bool]$skip = $false) {
-  # Once Constellation is installed, Back stays within the connection pages (going further back would reinstall).
+  # Once Constellation is started, Back stays within the connection pages (going further back would start over).
   if ($back) { $j = NextIndex $script:Index -1; if ($j -lt 0 -or ($script:Installed -and $j -le $InstallIndex)) { $back = $false } }
   $UI.BtnBack.IsEnabled = $back
   $UI.BtnNext.IsEnabled = $next
@@ -635,9 +598,9 @@ function ShowPage([int]$i) {
   switch ($id) {
     'Welcome' {
       if ($Existing) {
-        $UI.W_Lead.Text = 'Constellation is already on this computer. This updates it to the version you just downloaded and keeps all your settings, pages and history. It takes a minute or two.'
+        $UI.W_Lead.Text = ('Constellation is already set up on this computer. This starts version ' + (CstVersion) + ' and keeps all your settings, pages and history. It takes less than a minute.')
         Hide $UI.W_Steps; Show $UI.C_Redo
-        SetNav $false $true 'Update'
+        SetNav $false $true 'Continue'
       } else { SetNav $false $true 'Start' }
     }
     'You' { $UI.T_Name.Text = $S.Name; $UI.T_Email.Text = $S.Email; SetErr $UI.You_Err ''; [void]$UI.T_Name.Focus() }
@@ -704,113 +667,27 @@ function LeavePage {
   return $true
 }
 
-# -- page: two tools --------------------------------------------------
+# -- page: the Salesforce tool ----------------------------------------
 function CheckTools {
   $script:Working = $true
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
   SetNav $true $false 'Next'
   $UI.B_Recheck.IsEnabled = $false
-  Hide $UI.B_Dk; Hide $UI.B_Sf
-  $needSf = ($S.Org -ne 'demo')
-  if ($needSf) { Show $UI.Sf_Row } else { Hide $UI.Sf_Row }
-  $UI.Dk_Status.Text = 'Checking...'
+  Hide $UI.B_Sf
+  $UI.Sf_Status.Text = 'Checking...'
   Pump
-  $sfOk = $true
-  if ($needSf) {
-    if (FindSf) { $UI.Sf_Status.Text = ([string][char]0x2713 + '  Installed.') }
-    else { $sfOk = $false; $UI.Sf_Status.Text = 'Not installed yet.'; Show $UI.B_Sf }
-  }
-  $dk = $false
-  if (-not (HasDocker)) {
-    $UI.Dk_Status.Text = 'Not installed yet.'
-    $UI.B_Dk.Content = 'Install Docker Desktop'; $UI.B_Dk.Tag = 'install'; Show $UI.B_Dk
-  } elseif (DockerOk) {
-    $UI.Dk_Status.Text = ([string][char]0x2713 + '  Installed and running.')
-    $dk = $true
-  } else {
-    $UI.Dk_Status.Text = 'Installed, but not running.'
-    $UI.B_Dk.Content = 'Start Docker Desktop'; $UI.B_Dk.Tag = 'start'; Show $UI.B_Dk
-    # Start it for you the first time. StartDocker comes back to this check when it is done.
-    if (-not $script:TriedStart) { $script:TriedStart = $true; StartDocker; return }
-  }
-  $script:ToolsOk = ($dk -and $sfOk)
-  if ($script:ToolsOk) { SetErr $UI.Tools_Note '' }
+  if (FindSf) { $script:ToolsOk = $true; $UI.Sf_Status.Text = ([string][char]0x2713 + '  Installed.'); SetErr $UI.Tools_Note '' }
+  else { $script:ToolsOk = $false; $UI.Sf_Status.Text = 'Not installed yet.'; Show $UI.B_Sf }
   $UI.B_Recheck.IsEnabled = $true
   $script:Working = $false
   SetNav $true $script:ToolsOk 'Next'
-  if ($script:ToolsOk) { SetStatus 'Ready. Click Next.' } else { SetStatus 'Next unlocks when everything here shows a check mark.' }
+  if ($script:ToolsOk) { SetStatus 'Ready. Click Next.' } else { SetStatus 'Next unlocks when the tool shows a check mark.' }
 }
-function InstallDocker {
-  $script:Working = $true
-  SetNav $false $false 'Next'; $UI.B_Dk.IsEnabled = $false; SetErr $UI.Tools_Note ''
-  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Start-Process 'https://docs.docker.com/desktop/setup/install/windows-install/'
-    SetErr $UI.Tools_Note 'A Docker page opened in your browser. Download "Docker Desktop for Windows", run it with the default choices, restart if it asks, open Docker Desktop once, then come back and click Check again.'
-  } else {
-    $UI.Dk_Status.Text = 'Installing Docker Desktop. Windows will ask for permission. This can take several minutes...'
-    $p = $null
-    try { $p = Start-Process -FilePath 'winget' -ArgumentList 'install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements' -PassThru } catch { Log $_.Exception.Message }
-    while ($p -and -not $p.HasExited -and -not $script:Closed) { Pump; Start-Sleep -Milliseconds 150 }
-    SetErr $UI.Tools_Note 'Docker Desktop was installed. Restart the computer if Windows or Docker asks, then run Install Constellation again. Your answers are saved, so it continues from here.'
-  }
-  $UI.B_Dk.IsEnabled = $true
-  $note = $UI.Tools_Note.Text
-  CheckTools
-  if ($note -and -not $script:ToolsOk) { SetErr $UI.Tools_Note $note }
-}
-function StartDocker {
-  $script:Working = $true
-  SetNav $false $false 'Next'; $UI.B_Dk.IsEnabled = $false; $UI.B_Recheck.IsEnabled = $false; SetErr $UI.Tools_Note ''
-  $UI.Dk_Status.Text = 'Starting Docker Desktop...'
-  Pump
-  $started = $false
-  $exe = DockerExe
-  Log ('Docker Desktop found at: ' + $exe)
-  if ($exe) {
-    try { Start-Process -FilePath $exe -ErrorAction Stop; $started = $true } catch { Log ('could not start it: ' + $_.Exception.Message) }
-  }
-  if (-not $started) {
-    # Newer Docker Desktop versions can be started from the docker command itself.
-    $r = RunTool 'docker desktop start --detach' 60
-    if ($r.Code -eq 0) { $started = $true }
-  }
-  $ok = $false
-  $t0 = Get-Date
-  $i = 0
-  while (-not $script:Closed -and ((Get-Date) - $t0).TotalSeconds -lt 240) {
-    $UI.Dk_Status.Text = ('Starting Docker Desktop. This can take a few minutes' + ('.' * (($i % 3) + 1)))
-    if ($i -eq 4) { SetStatus 'If a Docker window asks you something, accept it.' }
-    Wait 3000
-    if ((RunTool 'docker info' 25 '' $null -Quiet).Code -eq 0) { $ok = $true; break }
-    $i++
-  }
-  Log ('Docker running: ' + $ok)
-  $UI.B_Dk.IsEnabled = $true
-  $script:Working = $false
-  CheckTools
-  if (-not $ok) {
-    if ($started) { SetErr $UI.Tools_Note 'Docker Desktop is taking longer than usual. Look for a Docker window and accept anything it asks. This page keeps checking and moves on by itself when Docker is running.' }
-    else { SetErr $UI.Tools_Note 'Docker Desktop could not be started from here. Open Docker Desktop from the Start menu. This page keeps checking and notices when it is running.' }
-  }
-}
-# Nothing to do on the Two tools page? Then don't make the person click Next.
+# Nothing to do on this page? Then don't make the person click Next.
 function ToolsAutoNext {
   if ($script:AutoTools -and $script:ToolsOk -and -not $script:Closed -and $Pages[$script:Index].Id -eq 'Tools') {
     $script:AutoTools = $false
     ShowPage (NextIndex $script:Index 1)
   }
-}
-# Every few seconds on the Two tools page: has Docker come up (for example because you started it yourself)?
-function QuietDockerCheck {
-  if ($script:Working -or $script:Quiet -or $script:Closed) { return }
-  if ($Pages[$script:Index].Id -ne 'Tools' -or $script:ToolsOk) { return }
-  $script:Quiet = $true
-  $ok = $false
-  try {
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (HasDocker) { $ok = ((RunTool 'docker info' 25 '' $null -Quiet).Code -eq 0) }
-  } finally { $script:Quiet = $false }
-  if ($ok -and -not $script:Working -and $Pages[$script:Index].Id -eq 'Tools' -and -not $script:ToolsOk) { Log 'Docker is running now'; CheckTools; ToolsAutoNext }
 }
 function InstallSf {
   $script:Working = $true
@@ -849,7 +726,7 @@ function InstallSf {
   }
   $UI.B_Sf.IsEnabled = $true
   CheckTools
-  if (-not $script:ToolsOk -and (HasDocker) -and -not (FindSf) -and $got) { SetErr $UI.Tools_Note 'The Salesforce tool was installed, but Windows has not told this window yet. Close this installer and run Install Constellation again. Your answers are saved.' }
+  if (-not $script:ToolsOk -and $got -and -not $UI.Tools_Note.Text) { SetErr $UI.Tools_Note 'If you finished the Salesforce installer, Windows has not told this window yet. Close this window and open Constellation setup from the Start menu. Your answers are saved.' }
 }
 
 # -- page: Salesforce sign-in -----------------------------------------
@@ -904,44 +781,36 @@ function RunInstall {
   $script:Working = $true
   Hide $UI.B_Retry; SetErr $UI.In_Err ''
   try {
-    # 1. files
-    InStep 1 'Copying Constellation to your computer'
+    # 1. your folder
+    InStep 1 'Getting your Constellation folder ready'
+    if (-not (Test-Path -LiteralPath $CstExe) -or -not (Test-Path -LiteralPath (Join-Path $CstApp 'app\server\index.js'))) {
+      InFail 'Constellation is not completely installed. Run the Constellation installer (Constellation-Setup) again.'; return
+    }
     foreach ($d in @($Dest, "$Dest\config", "$Dest\data", "$Dest\secrets")) { New-Item -ItemType Directory -Force $d | Out-Null }
-    Get-ChildItem -Path $Src -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
-    $old = Join-Path $env:USERPROFILE 'dashboard'
-    if ((Test-Path "$old\config\config.yaml") -and -not (Test-Path $CfgFile)) {
-      Copy-Item "$old\config\config.yaml" $CfgFile
-      if (Test-Path "$old\.env") { Copy-Item "$old\.env" "$Dest\.env" }
-      if (Test-Path "$old\data") { Copy-Item "$old\data\*" "$Dest\data" -Recurse -Force }
-      [void](RunTool 'docker rm -f dashboard' 60)
-    }
-    if ($Src -ne $Dest) {
-      foreach ($dir in @('server', 'panels', 'public', 'tools')) {
-        & robocopy (Join-Path $Src $dir) (Join-Path $Dest $dir) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    CstStop
+    $hasDocker = [bool](Get-Command docker -ErrorAction SilentlyContinue)
+    # Coming from the Docker version (0.8 and older): its container goes away and its program files move into
+    # old-docker-version\. Your settings, history and sign-ins in config\, data\ and secrets\ stay where they are.
+    if (Test-Path -LiteralPath "$Dest\compose.yaml") {
+      if ($hasDocker) { $UI.In_Log.Text = 'Switching off the old Docker version...'; [void](RunTool 'docker rm -f constellation' 30) }
+      $oldDir = Join-Path $Dest 'old-docker-version'
+      New-Item -ItemType Directory -Force $oldDir | Out-Null
+      foreach ($n in @('server', 'panels', 'public', 'tools', 'compose.yaml', 'Dockerfile', '.dockerignore', 'entrypoint.sh', 'package.json', 'package-lock.json', 'README.md', 'SETUP-GOOGLE.md', 'TEAM-SETUP.md', 'Install Constellation.cmd')) {
+        $from = Join-Path $Dest $n
+        if (-not (Test-Path -LiteralPath $from)) { continue }
+        try {
+          $to = Join-Path $oldDir $n
+          if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+          Move-Item -LiteralPath $from -Destination $to -Force
+        } catch { Log ('could not move ' + $n + ': ' + $_.Exception.Message) }
       }
-      foreach ($f in @('compose.yaml', 'Dockerfile', '.dockerignore', 'entrypoint.sh', 'package.json', 'package-lock.json', 'README.md', 'SETUP-GOOGLE.md', 'TEAM-SETUP.md', 'Install Constellation.cmd')) {
-        if (Test-Path (Join-Path $Src $f)) { Copy-Item (Join-Path $Src $f) $Dest -Force }
-      }
-      Copy-Item "$Src\config\config.example.yaml" "$Dest\config\config.example.yaml" -Force
+      Log 'moved the Docker version''s program files to old-docker-version'
     }
-    if (-not (Test-Path "$Dest\server\index.js")) { InFail 'The app files could not be copied. Make sure you extracted the whole ZIP (right-click, Extract All) and run Install Constellation from the extracted folder.'; return }
 
     # 2. settings
     InStep 2 'Writing your settings'
-    $zones = @{ 'Eastern Standard Time' = 'America/New_York'; 'Central Standard Time' = 'America/Chicago'; 'Mountain Standard Time' = 'America/Denver';
-      'US Mountain Standard Time' = 'America/Phoenix'; 'Pacific Standard Time' = 'America/Los_Angeles'; 'Alaskan Standard Time' = 'America/Anchorage';
-      'Hawaiian Standard Time' = 'Pacific/Honolulu'; 'GMT Standard Time' = 'Europe/London'; 'UTC' = 'UTC' }
-    $tz = $zones[[TimeZoneInfo]::Local.Id]
-    $envFile = "$Dest\.env"
-    if (-not (Test-Path $envFile)) { WriteText $envFile '' }
-    $envText = ReadText $envFile
-    if ($tz) {
-      if ($envText -match '(?m)^TZ_NAME=') { $envText = [regex]::Replace($envText, '(?m)^TZ_NAME=.*$', "TZ_NAME=$tz") }
-      else { $envText = $envText.TrimEnd() + "`r`nTZ_NAME=$tz`r`n" }
-      WriteText $envFile $envText.TrimStart()
-    }
     if (-not (Test-Path $CfgFile)) {
-      $text = ReadText "$Dest\config\config.example.yaml"
+      $text = ReadText (Join-Path $CstApp 'app\config\config.example.yaml')
       $text = [regex]::Replace($text, '(?m)^    org: .*$', ('    org: ' + $S.Org))
       # '$' is special in a regex replacement, so double it.
       $text = [regex]::Replace($text, '(?m)^    myName: .*$', ('    myName: "' + $S.Name.Replace('$', '$$') + '"'))
@@ -961,30 +830,44 @@ function RunInstall {
       }
     }
 
-    # 3. build and start
-    InStep 3 'Building and starting Constellation (the slow part)'
-    $r = RunTool 'docker compose up -d --build --remove-orphans' 0 $Dest $UI.In_Log
-    if ($script:Closed) { return }
-    if ($r.Code -ne 0 -and $r.Out -match 'port is already allocated|address already in use|Ports are not available' -and (EnvValue 'DASH_PORT' '') -eq '') {
-      # Something else on this computer uses port 80. Move Constellation to 8080 and try once more.
-      WriteText $envFile ((ReadText $envFile).TrimEnd() + "`r`nDASH_PORT=8080`r`n")
-      $UI.In_Step.Text = 'Port 80 is taken on this computer, using 8080 instead'
-      $r = RunTool 'docker compose up -d --build --remove-orphans' 0 $Dest $UI.In_Log
+    # 3. start it and wait for it to answer
+    InStep 3 'Starting Constellation'
+    $port = CstPort
+    $first = $port
+    if (-not (CstPortFree ([int]$port))) {
+      # Something else on this computer has that address. The old Docker version is the usual one.
+      if ($hasDocker) { $UI.In_Log.Text = 'Switching off the old Docker version...'; [void](RunTool 'docker rm -f constellation' 30); Wait 800 }
+      if (-not (CstPortFree ([int]$port))) {
+        $free = CstFreePort '8080'
+        if (-not $free) { InFail 'No free address was found on this computer for Constellation. Restart the computer and click Try again.'; return }
+        Log ('port ' + $port + ' is taken, using ' + $free)
+        CstSetPort $free; $port = $free
+      }
     }
-    if ($r.Code -ne 0) { InFail ('Docker could not start Constellation. Make sure Docker Desktop is open and says "Engine running", then click Try again.' + "`r`n" + (LastLines $r.Out 4)); return }
-    $port = EnvValue 'DASH_PORT' '80'
-    if ($port -eq '80') { $script:Base = 'http://localhost' } else { $script:Base = "http://localhost:$port" }
-
-    # 4. wait for it to answer
-    InStep 4 'Waiting for Constellation to answer'
-    $up = $false
-    for ($i = 0; $i -lt 40 -and -not $script:Closed; $i++) {
-      try { $h = Invoke-WebRequest ($script:Base + '/api/health') -UseBasicParsing -TimeoutSec 3; if ($h.StatusCode -eq 200) { $up = $true; break } } catch { Wait 2000 }
+    $UI.In_Log.Text = ''
+    $why = 'slow'
+    $try = 0
+    while ($true) {
+      $try++
+      $p = CstStart $port
+      if (-not $p) { InFail 'Constellation could not be started. Run the Constellation installer (Constellation-Setup) again.'; return }
+      $why = CstWait $port $p 60 { Wait 400 }
+      if ($script:Closed) { return }
+      if (-not $why) { break }
+      Log ('not answering on port ' + $port + ' (' + $why + ')')
+      # It left right away: this computer does not allow that address after all. Try once on another one.
+      $free = ''
+      if ($try -eq 1 -and $p.HasExited) { $free = CstFreePort '8080' }
+      if ($free -and $free -ne $port) { CstSetPort $free; $port = $free } else { break }
     }
-    if (-not $up) { InFail 'Constellation started but is not answering yet. Wait a minute and click Try again.'; return }
+    if ($why) { CstStop; InFail ('Constellation started but is not answering yet. Wait a moment and click Try again.' + "`r`n" + 'Its own notes: ' + $CstLog); return }
+    $script:Base = CstBase $port
+    $script:PortNote = ''
+    if ($port -ne '80') { $script:PortNote = ('Constellation is at ' + $script:Base + ' on this computer.') }
+    Log ('running at ' + $script:Base)
 
-    # 5. your students + shortcut
-    InStep 5 'Loading your students and adding the desktop icon'
+    # 4. your students
+    InStep 4 'Loading your students'
     $warn = ''
     if ($S.Mode -eq 'team' -and $S.TeamFile -and (Test-Path $S.TeamFile)) {
       $a = Api 'Post' '/api/settings/import' ($Utf8.GetBytes([IO.File]::ReadAllText($S.TeamFile)))
@@ -1004,22 +887,13 @@ function RunInstall {
       $UI.In_Log.Text = ''
     }
     LoadConnected
-    $ws = New-Object -ComObject WScript.Shell
-    $lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Constellation.lnk'
-    $lnk = $ws.CreateShortcut($lnkPath)
-    $lnk.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dest\tools\start.ps1`""
-    $lnk.WorkingDirectory = $Dest
-    $lnk.IconLocation = "$Dest\tools\constellation.ico"
-    $lnk.Description = 'Start Constellation and open it'
-    $lnk.Save()
     try { Remove-Item $AnswersFile -Force -ErrorAction SilentlyContinue } catch { }
     $script:Working = $false
     $script:Installed = $true
     ShowPage (NextIndex $script:Index 1)
     if ($warn) { SetStatus $warn }
   } catch {
-    InFail ('Something unexpected stopped the install: ' + $_.Exception.Message)
+    InFail ('Something unexpected stopped setup: ' + $_.Exception.Message)
   } finally {
     $script:Working = $false
   }
@@ -1160,7 +1034,8 @@ function DoneLine([string]$text, [bool]$ok) {
 }
 function ShowDone {
   SaveSetupFlags
-  $UI.Done_Text.Text = 'It is installed and running on this computer, and there is a Constellation icon on your desktop. Open Constellation takes you to your dashboard.'
+  $UI.Done_Text.Text = 'It is installed and running on this computer. There is a Constellation icon on your desktop and in the Start menu, and it starts by itself when you sign in to Windows. Open Constellation takes you to your dashboard.'
+  if ($script:PortNote) { $UI.Done_Text.Text += (' ' + $script:PortNote) }
   if (-not $Existing) { $UI.Done_Text.Text += ' It starts empty, with one button to set it up.' }
   $UI.Done_List.Children.Clear()
   SetErr $UI.Done_Warn ''
@@ -1208,7 +1083,6 @@ $UI.B_Browse.Add_Click({ Guard {
   if ($d.ShowDialog($Win) -eq $true) { $S.TeamFile = $d.FileName; ShowTeamInfo; SetErr $UI.Stu_Err '' }
 } })
 $UI.B_Recheck.Add_Click({ Guard { if (-not $script:Working) { SetErr $UI.Tools_Note ''; CheckTools } } })
-$UI.B_Dk.Add_Click({ Guard { if ($script:Working) { return }; if ($UI.B_Dk.Tag -eq 'start') { StartDocker } else { InstallDocker } } })
 $UI.B_Sf.Add_Click({ Guard { if (-not $script:Working) { InstallSf } } })
 $UI.B_SignIn.Add_Click({ Guard { DoSignIn } })
 $UI.B_SiCancel.Add_Click({ $script:CancelRun = $true })
@@ -1220,21 +1094,25 @@ $UI.B_CalFile.Add_Click({ Guard { if (-not $script:Working) { ChooseCalFile } } 
 $UI.B_CalConnect.Add_Click({ Guard { if (-not $script:Working) { ConnectCalendar } } })
 $UI.B_CalCancel.Add_Click({ $script:CancelRun = $true })
 $UI.C_Redo.Add_Click({ Guard { DrawSteps } })
-$UI.BtnSkip.Add_Click({ Guard {
+# Skip leaves this one as it is (not set up, or as an earlier run left it) and moves on.
+function GoSkip {
   if ($script:Working) { return }
-  # Skip leaves this one as it is (not set up, or as an earlier run left it) and moves on.
   $i = NextIndex $script:Index 1
   if ($i -lt $Pages.Count) { ShowPage $i }
-} })
-$UI.BtnBack.Add_Click({ Guard {
+}
+function GoBack {
   if ($script:Working) { return }
   $i = NextIndex $script:Index -1
   if ($i -ge 0 -and -not ($script:Installed -and $i -le $InstallIndex)) { $script:AutoTools = $false; ShowPage $i }
-} })
-$UI.BtnNext.Add_Click({ Guard {
+}
+function OpenApp {
+  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  try { Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $CstApp 'tools\start.ps1') + '"') -WindowStyle Hidden } catch { Start-Process $script:Base }
+}
+function GoNext {
   if ($script:Working) { return }
   if ($Pages[$script:Index].Id -eq 'Done') {
-    try { Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $Dest + '\tools\start.ps1"') -WindowStyle Hidden } catch { Start-Process $script:Base }
+    if (-not $SelfTest) { OpenApp }
     $Win.Close()
     return
   }
@@ -1245,16 +1123,50 @@ $UI.BtnNext.Add_Click({ Guard {
     ShowPage $i
     ToolsAutoNext
   }
-} })
-$Win.Add_Closing({ $script:Closed = $true; $script:CancelRun = $true; try { $script:Timer.Stop() } catch { } })
-$script:Timer = New-Object System.Windows.Threading.DispatcherTimer
-$script:Timer.Interval = [TimeSpan]::FromSeconds(6)
-$script:Timer.Add_Tick({ Guard { QuietDockerCheck } })
+}
+$UI.BtnSkip.Add_Click({ Guard { GoSkip } })
+$UI.BtnBack.Add_Click({ Guard { GoBack } })
+$UI.BtnNext.Add_Click({ Guard { GoNext } })
+$Win.Add_Closing({ $script:Closed = $true; $script:CancelRun = $true })
+# The installer opens this window from a hidden helper, so Windows may put it behind other windows: bring it up once.
+$Win.Add_ContentRendered({ try { $Win.Topmost = $true; [void]$Win.Activate(); $Win.Topmost = $false } catch { } })
+
+# -- the automated build check ----------------------------------------
+# Walks the pages the way a person would, with practice students, and reports through the exit code.
+# 0 = reached the last page and Constellation answers; 1 = it did not (the reason is in the log file).
+function RunSelfTest {
+  $trail = @()
+  LoadAnswers
+  $Win.Show()
+  ShowPage 0
+  for ($n = 0; $n -lt 14; $n++) {
+    $id = $Pages[$script:Index].Id
+    $trail += $id
+    if ($id -eq 'Done') { break }
+    if ($id -eq 'Install') { Log ('selftest: the start step failed | ' + $UI.In_Err.Text); break }
+    if ($id -eq 'You') { $UI.T_Name.Text = 'Test'; $UI.T_Email.Text = 'test@example.com'; GoNext }
+    elseif ($id -eq 'Students') { $UI.R_Demo.IsChecked = $true; GoNext }
+    elseif ($id -eq 'Calls' -or $id -eq 'Texts' -or $id -eq 'Calendar') { GoSkip }
+    else { GoNext }
+    Pump
+    if ($Pages[$script:Index].Id -eq $id) { Log ('selftest: stuck on ' + $id + ' | ' + $UI.In_Err.Text + ' | ' + $UI.Status.Text); break }
+  }
+  $h = CstHealth (CstPort)
+  $ver = ''
+  if ($h) { $ver = [string]$h.version }
+  Log ('selftest pages: ' + ($trail -join ' > ') + ' | answering: ' + $ver + ' | wanted: ' + (CstVersion) + ' | at: ' + (CstBase (CstPort)))
+  $script:SelfOk = ($Pages[$script:Index].Id -eq 'Done' -and $ver -and $ver -eq (CstVersion))
+  try { $Win.Close() } catch { }
+}
+if ($SelfTest) {
+  $script:SelfOk = $false
+  try { RunSelfTest | Out-Null } catch { Log ('selftest failed: ' + $_.Exception.Message + ' ' + $_.ScriptStackTrace) }
+  if ($script:SelfOk) { exit 0 } else { exit 1 }
+}
 
 try {
   LoadAnswers
   ShowPage 0
-  $script:Timer.Start()
   [void]$Win.ShowDialog()
 } catch {
   Log ('fatal: ' + $_.Exception.Message)

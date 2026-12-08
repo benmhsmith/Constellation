@@ -11,5 +11,6 @@
 ## Releasing
 1. Bump `version` in `package.json` and add a CHANGELOG entry. Merge to `main`.
 2. Tag it: `git tag v0.9.0 && git push origin v0.9.0` (or create the release from the GitHub Releases page with a new tag).
-3. The Release workflow checks that the tag matches `package.json`, runs CI, builds
-   `Constellation-v0.9.0.zip` plus its SHA-256, and publishes them on the Releases page.
+3. The Release workflow checks that the tag matches `package.json`, runs CI (which builds
+   `Constellation-Setup-0.9.0.exe` on Windows and tests it there), and publishes the installer plus its SHA-256
+   on the Releases page.
