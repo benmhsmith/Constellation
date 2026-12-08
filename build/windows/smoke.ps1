@@ -6,6 +6,7 @@
 #   5. runs the installer again with "Go through every connection step again", then once without its pages (an update)
 #   6. uninstalls, and checks the program is gone while your own files are kept
 #   7. installs on a clean computer once more without the pages (/VERYSILENT with answers), and uninstalls
+#   8. clicks through the pages for someone with their own Salesforce report, which shows the Salesforce page
 # Run from the repository root after build.ps1:   ./build/windows/smoke.ps1
 # It writes to C:\Users\<you>\Constellation, so do not run it on a PC where you use Constellation.
 # ASCII only on purpose, like every .ps1 here.
@@ -207,6 +208,22 @@ try {
   $st = Invoke-RestMethod ('http://127.0.0.1:' + (Port) + '/api/salesforce/roster') -TimeoutSec 20
   Check (@($st.students).Count -gt 0) 'practice students load'
 } catch { Bad ('roster: ' + $_.Exception.Message) }
+if ($script:Fails) { Show $log; Show $SetupLog }
+Uninstall
+
+Step 'The installer''s pages, new user with their own Salesforce report (the Salesforce page, skipped: no account here)'
+Remove-Item -LiteralPath $Data -Recurse -Force
+$code = Walk ('/STUDENTS=own /NAME=Test /EMAIL=test@example.com /LOG=' + $log)
+Check ($code -eq 0) ('the installer was clicked through to Finish, exit code ' + $code)
+if (Test-Path -LiteralPath $cfg) {
+  $text = [IO.File]::ReadAllText($cfg)
+  Check ($text -match '(?m)^    org: work-org') 'your own Salesforce sign-in was chosen'
+  Check ($text -match '(?m)^        reportId: ""') 'no report yet: Outreach starts with Add a report'
+} else { Bad 'your settings file was not written' }
+$h = Health
+Check ([bool]$h -and [string]$h.version -eq $Want) 'running'
+Start-Sleep -Seconds 6
+Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 if ($script:Fails) { Show $log; Show $SetupLog }
 Uninstall
 

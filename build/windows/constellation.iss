@@ -1008,6 +1008,9 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   SkipBtn.Visible := (CurPageID = SfPage.ID) or (CurPageID = CallsPage.ID) or (CurPageID = TextsPage.ID) or (CurPageID = CalPage.ID);
   if SkipBtn.Visible then WizardForm.CancelButton.Visible := False;
+  // The last page before the copying: say what the button does.
+  if (CurPageID = StuPage.ID) or ((CurPageID = wpWelcome) and Existing) then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
   if CurPageID = SfPage.ID then
     SfShow('')
   else if CurPageID = CallsPage.ID then
