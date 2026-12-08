@@ -16,7 +16,7 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf
 const app = express();
 app.disable('x-powered-by');
 
-// Local-only guard. The port is bound to 127.0.0.1 in compose.yaml; this also blocks
+// Local-only guard. The server listens on this computer only (see HOST below); this also blocks
 // DNS-rebinding (a web page pointing its own hostname at 127.0.0.1) and cross-site POSTs.
 app.use((req, res, next) => {
   const host = (req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
@@ -88,7 +88,16 @@ app.use((err, req, res, _next) => {
   res.status(err.status || 500).json({ error: errMsg(err) });
 });
 
-// Docker publishes the port on 127.0.0.1, so the container listens on all interfaces.
-// Running directly on a device (e.g. Termux on Android), set HOST=127.0.0.1.
-const HOST = process.env.HOST || '0.0.0.0';
-app.listen(PORT, HOST, () => log(`constellation v${VERSION} on ${HOST}:${PORT} (config: ${CONFIG_FILE})${ACCESS_KEY ? ' · access key on' : ''}`));
+// This computer only, unless HOST says otherwise.
+const HOST = process.env.HOST || '127.0.0.1';
+const server = app.listen(PORT, HOST, () => log(`constellation v${VERSION} on ${HOST}:${PORT} (config: ${CONFIG_FILE})${ACCESS_KEY ? ' · access key on' : ''}`));
+// Port already taken (another copy, or another program): say so in the log and leave with a code the launcher knows.
+server.on('error', (e) => { log(`cannot listen on ${HOST}:${PORT}:`, e); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); });
+// "localhost" is tried as ::1 first by browsers on Windows. Answer there too, so pages don't wait for the
+// fallback to 127.0.0.1. Still this computer only. No IPv6 on this computer, or ::1 busy: carry on without it.
+if (HOST === '127.0.0.1') {
+  const six = app.listen(PORT, '::1');
+  six.on('error', (e) => log(`not listening on [::1]:${PORT} (${e.code || e.message}); 127.0.0.1 still works`));
+}
+process.on('uncaughtException', (e) => { log('uncaught:', e); });
+process.on('unhandledRejection', (e) => { log('unhandled:', e); });

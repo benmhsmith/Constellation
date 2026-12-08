@@ -1,5 +1,5 @@
 // Settings come from two places, merged in this order:
-//   1. config/config.yaml        hand-edited file (mounted read-only in Docker)
+//   1. config/config.yaml        hand-edited file (CONFIG_FILE; on Windows: C:\Users\<you>\Constellation\config)
 //   2. data/settings.json        whatever you change in the Settings view (wins over the file)
 // Both are re-read when they change, so edits apply on the next browser refresh.
 import fs from 'node:fs';

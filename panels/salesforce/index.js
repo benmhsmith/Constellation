@@ -407,7 +407,8 @@ export function router(ctx) {
     }
   });
 
-  // A sign-in made after Constellation started: copy it in from the read-only mount (same as entrypoint.sh).
+  // A sign-in made after Constellation started: drop the cached connections so the next call reads the new
+  // sign-in from your user folder (.sfdx). The /host-auth copy only applies to the old container build.
   r.post('/logins/refresh', (req, res) => {
     const home = process.env.HOME || '';
     let copied = 0;

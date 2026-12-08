@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, standalone-windows]   # the second one only until this branch is a pull request
   pull_request:
   workflow_call:
 
@@ -73,9 +73,9 @@ jobs:
           foreach ($x in $m) { [void][xml]$x.Groups[1].Value }
           Write-Host "XAML is well-formed ($($m.Count) window(s))"
 
-  # Standalone Windows installer. Runs once build/windows/build.ps1 exists; that script
-  # takes -Version and leaves dist\Constellation-Setup-<version>.exe. On pull requests the
-  # .exe is uploaded as a workflow artifact for testing; on version tags the Release workflow publishes it.
+  # Standalone Windows installer. build/windows/build.ps1 takes -Version and leaves
+  # dist\Constellation-Setup-<version>.exe. On pull requests the .exe is uploaded as a workflow artifact
+  # for testing; on version tags the Release workflow publishes it.
   installer:
     name: Windows installer
     runs-on: windows-latest
@@ -107,3 +107,19 @@ jobs:
         with:
           name: installer
           path: dist/
+      # The real test of the installer: this machine has never seen Constellation. Install it silently, walk the
+      # setup wizard with practice students under Windows PowerShell 5.1, restart the app, update it, uninstall it.
+      - name: Install, set up, restart, update and uninstall on this clean machine
+        if: steps.has.outputs.yes == 'true'
+        shell: pwsh
+        run: ./build/windows/smoke.ps1
+      - name: Keep the logs when that failed
+        if: failure() && steps.has.outputs.yes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-test-logs
+          if-no-files-found: ignore
+          path: |
+            ~/AppData/Local/Temp/constellation-setup.log
+            ~/AppData/Local/Temp/constellation-inno.log
+            ~/Constellation/data/server.log

@@ -2,6 +2,23 @@
 
 Full design history lives outside the repo. Each release's notes are on the GitHub Releases page.
 
+## v0.9.0 (2026-12-08)
+Standalone Windows app. Docker is gone.
+- One file to run: `Constellation-Setup-0.9.0.exe` (Inno Setup, per-user, no administrator rights). It carries the
+  official Node.js runtime as `runtime\constellation.exe`, the app with its production dependencies, and the setup wizard.
+- The app still opens in your own Chrome at http://localhost, so the Text Request extension and your Gmail sign-in
+  keep working. The server answers this computer only (127.0.0.1 and ::1).
+- Setup wizard: the Docker step is gone. "Start" writes your settings and starts the app in under a minute.
+  If http://localhost is taken, it moves to a free address by itself.
+- Icons on the desktop and in the Start menu, a "Constellation setup" entry, a quiet start when you sign in to
+  Windows, and a normal uninstaller that keeps your own files.
+- Coming from the Docker version: settings, history and sign-ins are used as they are. Setup removes the old
+  container and moves the old program files to `old-docker-version`.
+- Removed: Dockerfile, compose.yaml, entrypoint.sh, Install Constellation.cmd, tools/install.ps1. `TZ_NAME` in `.env`
+  is no longer used (the app follows the Windows clock).
+- CI builds the installer on every pull request and runs it end to end on a clean Windows machine
+  (`build/windows/smoke.ps1`).
+
 ## v0.8.3 (2026-12-08)
 Themes: Polaris Glass, Eclipse Glass, Dusk and Quiet Paper, picked in Settings → Appearance (public/themes.js, public/theme-boot.js).
 
