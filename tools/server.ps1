@@ -1,4 +1,4 @@
-# Shared by start.ps1 (the Constellation icon) and setup.ps1 (the setup wizard): where things live and how
+# Shared by start.ps1 (the Constellation icon) and setup-engine.ps1 (behind the installer's pages): where things live and how
 # the local Constellation server is started and stopped. Dot-source it:  . "$PSScriptRoot\server.ps1"
 # ASCII only on purpose: Windows PowerShell 5.1 misreads non-ASCII in files without a BOM.
 #

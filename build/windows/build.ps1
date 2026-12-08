@@ -7,7 +7,7 @@
 #   runtime\constellation.exe   the official Node.js for Windows x64, downloaded from nodejs.org and checked
 #                               against the SHA-256 below, under the name Constellation (easy to spot in Task Manager)
 #   app\                        server\, panels\, public\, the example config and the production node_modules
-#   tools\                      setup.ps1 (the setup wizard), start.ps1 (the icon), server.ps1, the icon file
+#   tools\                      setup-engine.ps1 (behind the installer's pages), start.ps1 (the icon), server.ps1, the icon file
 # ASCII only on purpose, like every .ps1 here.
 param(
   [Parameter(Mandatory = $true)][string]$Version,
@@ -49,7 +49,7 @@ Step 'App files'
 foreach ($dir in @('server', 'panels', 'public')) { Copy-Item -LiteralPath (Join-Path $Root $dir) -Destination (Join-Path $Stage 'app') -Recurse }
 foreach ($f in @('package.json', 'package-lock.json')) { Copy-Item -LiteralPath (Join-Path $Root $f) -Destination (Join-Path $Stage 'app') }
 Copy-Item -LiteralPath (Join-Path $Root 'config\config.example.yaml') -Destination (Join-Path $Stage 'app\config')
-foreach ($f in @('setup.ps1', 'start.ps1', 'server.ps1', 'constellation.ico')) { Copy-Item -LiteralPath (Join-Path $Root "tools\$f") -Destination (Join-Path $Stage 'tools') }
+foreach ($f in @('setup-engine.ps1', 'start.ps1', 'server.ps1', 'constellation.ico')) { Copy-Item -LiteralPath (Join-Path $Root "tools\$f") -Destination (Join-Path $Stage 'tools') }
 foreach ($f in @('README.md', 'TEAM-SETUP.md', 'SETUP-GOOGLE.md', 'LICENSE')) {
   if (Test-Path -LiteralPath (Join-Path $Root $f)) { Copy-Item -LiteralPath (Join-Path $Root $f) -Destination $Stage }
 }
