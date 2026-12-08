@@ -40,10 +40,10 @@ jobs:
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('Dockerfile') != '' }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t constellation:ci .
+      - name: Build the image (skipped once the Dockerfile is gone)
+        run: if [ -f Dockerfile ]; then docker build -t constellation:ci .; else echo "No Dockerfile; skipping."; fi
 
   windows:
     name: Windows installer scripts
