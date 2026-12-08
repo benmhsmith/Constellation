@@ -36,7 +36,7 @@ export function store(dir) {
   };
 }
 
-// Local date/time in the container's TZ (set to America/Denver in compose.yaml).
+// Local date/time of this computer, so "today" (ActivityDate, history) is your day, not UTC.
 export function today() {
   const d = new Date();
   const z = (n) => String(n).padStart(2, '0');
