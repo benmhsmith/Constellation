@@ -1,6 +1,7 @@
 // Settings: one card per thing to connect. The installer does the first setup; these cards are for
 // changing things later. Each card is one short question, the control it needs and a way to test it.
 // Longer explanations live in README.md. Saved to data/settings.json on this computer (it wins over config.yaml).
+import { THEMES } from '/themes.js';
 import { K, state, reloadSettings, saveLayout, newId, field, select, input, area, copyBtn } from '/kit.js';
 import { openTextRequest, describe, armText, hideForeign } from '/textrequest.js';
 import { clearData } from '/studio.js';
@@ -335,10 +336,18 @@ export async function settingsView(el) {
   {
     const size = select([['small', 'Small'], ['standard', 'Standard'], ['large', 'Large'], ['xlarge', 'Extra large']], st.ui?.fontSize || 'standard');
     size.addEventListener('change', async () => {
-      try { await saveLayout({ ui: { fontSize: size.value } }); K.applyUi(state.st.ui); } catch (e) { toast(e.message, 'bad', 8000); }
+      try { await saveLayout({ ui: { fontSize: size.value } }); K.applyUi(state.st.ui); openCard = 'look'; redraw(); } catch (e) { toast(e.message, 'bad', 8000); }
     });
-    card('look', 'Appearance', 'optional', `Text size: ${{ small: 'small', standard: 'standard', large: 'large', xlarge: 'extra large' }[st.ui?.fontSize || 'standard']}`,
-      [field('Text size', size, 'Changes right away, for everything in Constellation on this computer.')]);
+    const theme = select(THEMES, st.ui?.theme || 'night');
+    theme.addEventListener('change', async () => {
+      K.applyUi({ ...state.st.ui, theme: theme.value }); // show it at once; the save follows
+      try { await saveLayout({ ui: { theme: theme.value } }); K.applyUi(state.st.ui); K.dirty(); openCard = 'look'; redraw(); } catch (e) { toast(e.message, 'bad', 8000); }
+    });
+    const themeName = Object.fromEntries(THEMES)[st.ui?.theme || 'night'].replace(/ \(.*\)$/, '');
+    card('look', 'Appearance', 'optional', `Theme: ${themeName} · Text size: ${{ small: 'small', standard: 'standard', large: 'large', xlarge: 'extra large' }[st.ui?.fontSize || 'standard']}`,
+      [h('div', { class: 'f-row' },
+        field('Theme', theme, 'Polaris and Eclipse are glass. Dusk is warm for late classes. Quiet Paper is the calmest.'),
+        field('Text size', size, 'Changes right away, for everything in Constellation on this computer.'))]);
   }
 
   // 11 · share

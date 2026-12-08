@@ -1,6 +1,7 @@
 // The data layer for dashboards (dash.js): each Salesforce report as one plain table, and the
 // grouping that turns a column into chart buckets. Read-only: nothing here changes Salesforce.
 // (The Data Components builder and custom pages that used to live here were removed in v0.8.0.)
+import { palette } from '/themes.js';
 import { K, state } from '/kit.js';
 import { settingsView as setupView } from '/setup.js';
 
@@ -124,11 +125,7 @@ function passes(row, flt, cols) {
   return flt.op === 'has' ? have.includes(want) : flt.op === 'not' ? have !== want : have === want;
 }
 
-const RAMP = ['#5D86BF', '#7FA3D6', '#A9C4E8', '#D4E2F4', '#FFFFFF'];
-const AGE = ['#FFFFFF', '#E8C27A', '#E58A6E', '#B5523C', '#8E3B2A', '#6E2C1F'];
-const CATS = ['#FFFFFF', '#A9C4E8', '#E8C27A', '#5D86BF', '#E58A6E', '#D4E2F4', '#B5523C', '#7FA3D6'];
-const GREY = '#4A5668';
-const rampAt = (i, n) => RAMP[n <= 1 ? RAMP.length - 1 : Math.round((i / (n - 1)) * (RAMP.length - 1))];
+const rampAt = (i, n) => { const R = palette().ramp; return R[n <= 1 ? R.length - 1 : Math.round((i / (n - 1)) * (R.length - 1))]; };
 const tidy = (n) => String(Math.round(n * 100) / 100);
 
 function autoEdges(vals) {
@@ -141,12 +138,13 @@ function autoEdges(vals) {
   for (let e = Math.ceil((lo + 1e-9) / step) * step; e <= hi && out.length < 8; e += step) out.push(Math.round(e * 1e6) / 1e6);
   return out;
 }
+const AGE = () => palette().age;
 // Buckets for a chart. Each is { key, label, color, items:[rows] }.
 export function groupRows(rows, col, edgesIn) {
   if (!col) return [];
   const get = (r) => r[col.key];
   if (col.kind === 'bool') {
-    return [{ key: 'y', label: 'Yes', color: '#E8C27A', items: rows.filter((r) => get(r)?.v) }, { key: 'n', label: 'No', color: '#5D86BF', items: rows.filter((r) => !get(r)?.v) }];
+    return [{ key: 'y', label: 'Yes', color: palette().yes, items: rows.filter((r) => get(r)?.v) }, { key: 'n', label: 'No', color: palette().no, items: rows.filter((r) => !get(r)?.v) }];
   }
   if (col.kind === 'number' || col.kind === 'date') {
     const isDate = col.kind === 'date';
@@ -158,8 +156,8 @@ export function groupRows(rows, col, edgesIn) {
     if (isDate) {
       // edges 1,3,7 → 0–1 d, 2–3 d, 4–7 d, 8+ d
       let from = 0;
-      edges.forEach((e, i) => { out.push({ key: `b${i}`, label: from === e ? `${e} d` : `${from}–${e} d`, color: AGE[Math.min(i, AGE.length - 1)], lo: from, hi: e }); from = e + 1; });
-      out.push({ key: 'bmax', label: `${from}+ d`, color: AGE[Math.min(edges.length, AGE.length - 1)], lo: from, hi: Infinity });
+      edges.forEach((e, i) => { out.push({ key: `b${i}`, label: from === e ? `${e} d` : `${from}–${e} d`, color: AGE()[Math.min(i, AGE().length - 1)], lo: from, hi: e }); from = e + 1; });
+      out.push({ key: 'bmax', label: `${from}+ d`, color: AGE()[Math.min(edges.length, AGE().length - 1)], lo: from, hi: Infinity });
       for (const b of out) b.items = rows.filter((r) => { const v = val(r); return v != null && v >= b.lo && v <= b.hi; });
     } else {
       // edges 60,70,80 → under 60, 60–69, 70–79, 80+
@@ -171,14 +169,14 @@ export function groupRows(rows, col, edgesIn) {
       }
     }
     const none = rows.filter((r) => val(r) == null);
-    if (none.length) out.push({ key: 'none', label: 'none', color: GREY, items: none });
+    if (none.length) out.push({ key: 'none', label: 'none', color: palette().grey, items: none });
     return out;
   }
   const by = new Map();
   for (const r of rows) { const k = get(r)?.l || '(blank)'; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const sorted = [...by.entries()].sort((a, b) => b[1].length - a[1].length);
-  const top = sorted.slice(0, 7).map(([label, items], i) => ({ key: `c${i}`, label, color: CATS[i % CATS.length], items }));
+  const top = sorted.slice(0, 7).map(([label, items], i) => ({ key: `c${i}`, label, color: palette().cats[i % palette().cats.length], items }));
   const rest = sorted.slice(7).flatMap(([, items]) => items);
-  if (rest.length) top.push({ key: 'other', label: `other (${sorted.length - 7})`, color: GREY, items: rest });
+  if (rest.length) top.push({ key: 'other', label: `other (${sorted.length - 7})`, color: palette().grey, items: rest });
   return top;
 }

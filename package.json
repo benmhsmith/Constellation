@@ -1,6 +1,6 @@
 {
   "name": "constellation",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "private": true,
   "type": "module",
   "description": "Local single-pane dashboard. Panel 1: Salesforce student outreach. No AI.",
