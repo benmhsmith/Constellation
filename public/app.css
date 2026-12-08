@@ -352,3 +352,144 @@ button.nudge { border-color: var(--gold); color: var(--gold); animation: tr-nudg
 .tr-bubble-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; }
 .tr-bubble-x { position: absolute; right: 8px; top: 6px; font-size: 1.25rem; text-decoration: none !important; line-height: 1; }
 .tr-bubble-link { color: var(--soft); }
+
+
+/* ── v0.8.3: themes (Settings → Appearance) ─────────────────────
+   The rules above are Constellation Night, the default (no data-theme attribute).
+   Each other theme sets <html data-theme="…">: first the shared fixes for spots that are
+   hard-coded for Night, then the theme's own tokens and touches. Chart and sources-map
+   colors are in /themes.js. */
+html[data-theme] .rail { background: var(--rail-bg); }
+html[data-theme] .sources { background: var(--sources-bg); }
+html[data-theme] .ring-hole { background: var(--hole); }
+html[data-theme] .toast { background: var(--surface-solid); }
+html[data-theme] dialog,
+html[data-theme] select { background: var(--surface-solid); }
+html[data-theme] .soc-box.on { background: var(--coral); border-color: var(--coral); color: var(--bg); }
+html[data-theme] tr.soc-row td:first-child { box-shadow: inset 3px 0 0 var(--coral); }
+html[data-theme] .sf-bar i { background: var(--accent); box-shadow: none; }
+html[data-theme] .sf-row.todo .sf-star { background: var(--accent); box-shadow: none; }
+html[data-theme] .sf-row.done .sf-star { background: var(--muted); }
+html[data-theme] .nav .dot.live { background: var(--accent); box-shadow: none; }
+html[data-theme] .nav a[aria-current="page"] { background: var(--nav-on); border-color: var(--nav-on-line); color: var(--text); }
+html[data-theme] .seg button[aria-pressed="true"],
+html[data-theme] .pick.on { border-color: var(--accent); color: var(--text); }
+html[data-theme] .seg button[aria-pressed="true"] { background: var(--nav-on); }
+html[data-theme] input[type="checkbox"] { accent-color: var(--accent); }
+html[data-theme] .status.live { color: var(--accent); }
+html[data-theme] .brand { color: var(--text); }
+html[data-theme] .tr-bubble, html[data-theme] .tr-bubble::before { background: var(--surface-solid); }
+
+/* Polaris Glass: dark frosted glass, like the Android widgets */
+html[data-theme="polaris"] {
+  color-scheme: dark;
+  --bg: #0B1020; --panel: rgba(255,255,255,.055); --surface-solid: #151B2E;
+  --line: rgba(255,255,255,.12); --line-strong: rgba(255,255,255,.26); --row: rgba(255,255,255,.07);
+  --text: #EEF2FA; --soft: #C6D0E2; --muted: #98A3B8; --star: #FFFFFF;
+  --blue: #9CC8FF; --blue-deep: #6C9EE6; --gold: #F2C97D; --coral: #F29A84; --good: #8FE3C0;
+  --accent: #9CC8FF; --radius: 14px;
+  --rail-bg: rgba(255,255,255,.035); --sources-bg: rgba(255,255,255,.04); --hole: #121a30;
+  --nav-on: rgba(156,200,255,.14); --nav-on-line: rgba(156,200,255,.45); }
+html[data-theme="polaris"] body {
+  background:
+    radial-gradient(900px 600px at 12% 8%, rgba(88,110,255,.30), transparent 60%),
+    radial-gradient(800px 700px at 88% 22%, rgba(40,190,210,.20), transparent 60%),
+    radial-gradient(900px 700px at 60% 105%, rgba(150,90,230,.22), transparent 60%),
+    #0B1020;
+  background-attachment: fixed; }
+html[data-theme="polaris"] .box,
+html[data-theme="polaris"] .kpi,
+html[data-theme="polaris"] .sources,
+html[data-theme="polaris"] .rail,
+html[data-theme="polaris"] .sf-list-box,
+html[data-theme="polaris"] .toast {
+  backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 10px 30px rgba(0,0,0,.25); }
+html[data-theme="polaris"] .rail { border-right: 1px solid var(--line); border-radius: 0 22px 22px 0; }
+html[data-theme="polaris"] button:not(.pick) { border-radius: 10px; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); }
+html[data-theme="polaris"] button.link { background: transparent; }
+html[data-theme="polaris"] button.primary { background: #EEF2FA; color: #0B1020; border-color: #EEF2FA; }
+html[data-theme="polaris"] .status { border-radius: 999px; background: rgba(255,255,255,.06); }
+html[data-theme="polaris"] .nav a { border-radius: 12px; }
+html[data-theme="polaris"] input[type="text"],
+html[data-theme="polaris"] input[type="search"],
+html[data-theme="polaris"] .sf-search { border-radius: 12px; background: rgba(255,255,255,.05); }
+
+/* Eclipse Glass: the light twin of Polaris */
+html[data-theme="eclipse"] {
+  color-scheme: light;
+  --bg: #E8EDF5; --panel: rgba(255,255,255,.55); --surface-solid: #F7F9FC;
+  --line: rgba(30,45,70,.12); --line-strong: rgba(30,45,70,.26); --row: rgba(30,45,70,.08);
+  --text: #18202E; --soft: #3A4558; --muted: #586377; --star: #0E1520;
+  --blue: #2F63B5; --blue-deep: #2F63B5; --gold: #8A5A00; --coral: #B23E26; --good: #1E7A5A;
+  --accent: #2F63B5; --radius: 14px;
+  --rail-bg: rgba(255,255,255,.45); --sources-bg: rgba(255,255,255,.45); --hole: #EEF2F8;
+  --nav-on: rgba(255,255,255,.8); --nav-on-line: rgba(47,99,181,.35); }
+html[data-theme="eclipse"] body {
+  background:
+    radial-gradient(900px 600px at 10% 5%, rgba(160,190,255,.55), transparent 60%),
+    radial-gradient(800px 700px at 90% 20%, rgba(255,215,190,.55), transparent 60%),
+    radial-gradient(900px 700px at 55% 105%, rgba(200,180,255,.45), transparent 60%),
+    #EEF1F6;
+  background-attachment: fixed; }
+html[data-theme="eclipse"] .box,
+html[data-theme="eclipse"] .kpi,
+html[data-theme="eclipse"] .sources,
+html[data-theme="eclipse"] .rail,
+html[data-theme="eclipse"] .sf-list-box,
+html[data-theme="eclipse"] .toast {
+  backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-color: rgba(255,255,255,.75);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 26px rgba(40,60,100,.10); }
+html[data-theme="eclipse"] .rail { border-radius: 0 22px 22px 0; }
+html[data-theme="eclipse"] button:not(.pick) { border-radius: 10px; background: rgba(255,255,255,.55); border-color: rgba(30,45,70,.18); }
+html[data-theme="eclipse"] button.link { background: transparent; }
+html[data-theme="eclipse"] button.primary { background: #18202E; color: #FFFFFF; border-color: #18202E; }
+html[data-theme="eclipse"] button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+html[data-theme="eclipse"] .status { border-radius: 999px; background: rgba(255,255,255,.6); }
+html[data-theme="eclipse"] .nav a { border-radius: 12px; }
+html[data-theme="eclipse"] input[type="text"],
+html[data-theme="eclipse"] input[type="search"],
+html[data-theme="eclipse"] .sf-search { border-radius: 12px; background: rgba(255,255,255,.6); }
+
+/* Dusk: warm and low in blue light, for evening classes */
+html[data-theme="dusk"] {
+  color-scheme: dark;
+  --bg: #16120F; --panel: #1F1A16; --surface-solid: #241E19;
+  --line: #3A312A; --line-strong: #574A3F; --row: #2C251F;
+  --text: #EFE6DA; --soft: #D6C9B8; --muted: #A8998A; --star: #FFF4E6;
+  --blue: #9FBF9A; --blue-deep: #7E9C79; --gold: #EDB65F; --coral: #E58C6C; --good: #9FBF9A;
+  --accent: #EDB65F; --radius: 8px;
+  --rail-bg: #1A1512; --sources-bg: #1C1713; --hole: #1F1A16;
+  --nav-on: #2A221C; --nav-on-line: #6B5743; }
+html[data-theme="dusk"] body { background: #16120F; }
+html[data-theme="dusk"] button.primary { background: #EDB65F; color: #1A140F; border-color: #EDB65F; }
+html[data-theme="dusk"] button.primary:hover:not(:disabled) { background: #F5C77E; color: #1A140F; }
+
+/* Quiet Paper: flat, one accent, no glow or motion */
+html[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #F3F0E9; --panel: #FBFAF6; --surface-solid: #FBFAF6;
+  --line: #E1DBCF; --line-strong: #C9C1B2; --row: #ECE7DD;
+  --text: #2B2824; --soft: #46413A; --muted: #6A645A; --star: #1F1C19;
+  --blue: #3F6E66; --blue-deep: #3F6E66; --gold: #85600F; --coral: #A54630; --good: #3F6E66;
+  --accent: #3F6E66; --radius: 10px;
+  --rail-bg: #EEEAE1; --sources-bg: #FBFAF6; --hole: #FBFAF6;
+  --nav-on: #FBFAF6; --nav-on-line: #C9C1B2; }
+html[data-theme="paper"] body { background: #F3F0E9; }
+html[data-theme="paper"] .box,
+html[data-theme="paper"] .kpi,
+html[data-theme="paper"] .sources { box-shadow: 0 1px 2px rgba(60,50,30,.05); }
+html[data-theme="paper"] .label,
+html[data-theme="paper"] .f-l,
+html[data-theme="paper"] .sf-numlabel,
+html[data-theme="paper"] .sf-meta,
+html[data-theme="paper"] table.t th { letter-spacing: .04em; }
+html[data-theme="paper"] button.primary { background: #3F6E66; color: #FFFFFF; border-color: #3F6E66; }
+html[data-theme="paper"] button.primary:hover:not(:disabled) { background: #335C55; color: #FFFFFF; }
+html[data-theme="paper"] button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+html[data-theme="paper"] * { transition: none; animation: none; }
+html[data-theme="paper"] button.nudge { box-shadow: 0 0 0 3px rgba(133, 96, 15, .3); }
+/* Today's column in Calendar: a light tint on dark themes, a soft accent tint on light ones. */
+html[data-theme="eclipse"] .cal-col.today, html[data-theme="eclipse"] .cal-cell.today { background: rgba(47, 99, 181, .07); }
+html[data-theme="paper"] .cal-col.today, html[data-theme="paper"] .cal-cell.today { background: rgba(63, 110, 102, .07); }

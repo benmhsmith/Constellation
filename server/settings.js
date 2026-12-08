@@ -181,6 +181,12 @@ function cleanMenus(list) {
   });
 }
 const FONT_SIZES = ['small', 'standard', 'large', 'xlarge'];
+const THEMES = ['night', 'polaris', 'eclipse', 'dusk', 'paper']; // keep in step with public/themes.js
+// Appearance. A save that names only one of the two keeps the other as it was.
+const cleanUi = (ui, prev = {}) => ({
+  fontSize: FONT_SIZES.includes(ui?.fontSize) ? ui.fontSize : FONT_SIZES.includes(prev?.fontSize) ? prev.fontSize : 'standard',
+  theme: THEMES.includes(ui?.theme) ? ui.theme : THEMES.includes(prev?.theme) ? prev.theme : 'night',
+});
 const BUILT_IN = ['dashboard', 'outreach', 'grades', 'calendar', 'docs'];
 const cleanNav = (nav) => ({ hidden: BUILT_IN.filter((v) => (Array.isArray(nav?.hidden) ? nav.hidden : []).includes(v)) });
 
@@ -265,7 +271,7 @@ export function settingsRouter() {
       menus: s.menus || [],
       nav: cleanNav(s.nav),
       setup: s.setup || {},
-      ui: { fontSize: FONT_SIZES.includes(s.ui?.fontSize) ? s.ui.fontSize : 'standard' },
+      ui: cleanUi(s.ui),
     });
   });
 
@@ -286,10 +292,10 @@ export function settingsRouter() {
     if (b.menus !== undefined) patch.menus = cleanMenus(b.menus);
     if (b.dashboards !== undefined) patch.dashboards = cleanDashboards(b.dashboards);
     if (b.nav !== undefined) patch.nav = cleanNav(b.nav);
-    if (b.ui !== undefined) patch.ui = { fontSize: FONT_SIZES.includes(b.ui?.fontSize) ? b.ui.fontSize : 'standard' };
+    if (b.ui !== undefined) patch.ui = cleanUi(b.ui, s.ui);
     if (b.setup !== undefined) patch.setup = { vonage: !!b.setup?.vonage, text: !!b.setup?.text, guided: !!b.setup?.guided };
     const next = saveSettings(patch);
-    res.json({ ok: true, reports: next.reports || [], components: next.components || [], pages: next.pages || [], dashboards: next.dashboards || [], menus: next.menus || [], nav: cleanNav(next.nav), setup: next.setup || {}, ui: next.ui || { fontSize: 'standard' } });
+    res.json({ ok: true, reports: next.reports || [], components: next.components || [], pages: next.pages || [], dashboards: next.dashboards || [], menus: next.menus || [], nav: cleanNav(next.nav), setup: next.setup || {}, ui: cleanUi(next.ui) });
   });
 
   r.get('/export', (req, res) => {
