@@ -1,0 +1,13 @@
+node_modules/
+# Personal files: never commit these.
+.env
+config/config.yaml
+data/*
+!data/.gitkeep
+secrets/*
+!secrets/.gitkeep
+setup-answers.json
+*.log
+# Build output
+dist/
+*.zip

@@ -1,0 +1,125 @@
+# ── Dashboard config ─────────────────────────────────────────────────
+# Most people never need to open this file: the installer and Settings (bottom of the left rail) cover it.
+# Anything saved in Settings is kept in data\settings.json and wins over this file.
+# Changes here apply on the next browser refresh; no rebuild needed.
+# No secrets go here. Salesforce login comes from `sf org login web` in PowerShell.
+
+dashboard:
+  title: "Constellation"
+
+panels:
+  salesforce:
+    enabled: true
+
+    # ▶ The ONE line to switch orgs: demo (fake students, no Salesforce), test-org, or work-org.
+    org: demo
+
+    # "auto" = the newest API version your org supports (looked up once at startup).
+    # To pin it, put a number like "66.0".
+    apiVersion: auto
+
+    # Per-org settings. Only the block named by `org:` above is used.
+    orgs:
+      test-org:
+        # Your test report ID (starts with 00O; it's in the report's address bar).
+        reportId: "00OXXXXXXXXXXXXXXX"
+        # Column API names. Open http://localhost/api/salesforce/columns to list them.
+        # nameCol can be several columns separated by spaces, e.g. "FIRST_NAME LAST_NAME".
+        # The record ID is taken from the first one (or from idCol if set).
+        nameCol: "CUST_NAME"
+        phoneCol: ""
+        emailCol: ""
+        contactCol: ""
+        idCol: ""
+        # WhatId = "Related To" (Student Program records). WhoId = "Name" (Contacts).
+        linkField: WhatId
+
+      work-org:
+        # Your org's My Domain address, e.g. https://yourschool.my.salesforce.com (used by the installer's sf sign-in).
+        # Your student report ID (starts with 00O). The installer or a team setup file fills both in.
+        loginUrl: ""
+        reportId: ""
+        nameCol: "CUST_NAME"
+        phoneCol: ""
+        emailCol: ""
+        contactCol: ""
+        idCol: ""
+        linkField: WhatId
+
+    # Grades / Students views. Canvas data arrives through your Salesforce report (about 24 h behind).
+    # Columns are found by their report label; set these only if your labels differ:
+    #   gradeCol: "Canvas Course GPA"            hoursCol: "Total Hours (Canvas/Flex + Attendance)"
+    #   lastAttendanceCol: "Last Date of Attendance"   lastActivityCol: "Student Program: Last Activity Date"
+    #   courseCol: "<label of the course name column>"
+    gradeThreshold: 70     # course grades below this are flagged in Grades
+    # Extra report columns to show as-is in the Dashboard table, by their report label. Example:
+    #   extraColumns: ["Student Program: Start Date", "Advisor"]
+    extraColumns: []
+    activityAlertDays: 2   # "no activity" alert after this many days
+    gradedAlertDays: 7     # "no graded work" alert: days since Canvas Grade Last updated
+    # Attendance policy: consecutive missed class days; failAfter = course fail.
+    # graceHours: wait this long after class ends before counting it missed (if attendance syncs late).
+    attendance:
+      classDays: [Mon, Tue, Wed, Thu]
+      classStart: "18:30"
+      classEnd: "23:30"
+      timezone: America/New_York
+      failAfter: 2
+      graceHours: 0
+
+    # "Reached" = anything YOU logged in this window (Salesforce date literal).
+    doneRange: THIS_WEEK
+    # Reuse the saved roster for this many minutes. "↻ Refresh" always pulls fresh.
+    cacheMinutes: 15
+
+    # Your name and work email. The installer fills these in. {me} in templates = myName.
+    myName: ""
+    myEmail: ""
+    # Email buttons open Gmail compose in Chrome as this account (default: myEmail).
+    # emailClient: mailto  → use Windows' default mail app instead.
+    emailClient: gmail
+    gmailAccount: ""
+    # "" = Text uses the Text Request Chrome extension (opens it for the student's number).
+    # Or a web address to open instead. Placeholders: {phone} (10 digits), {phone11}, {e164} (+1...), {message}.
+    textRequestUrl: ""
+
+    # {first} = the student's first name. {me} = your myName.
+    textTemplate: "Hi {first}, it's {me}. Just checking in. How's everything going this week?"
+    emailSubject: "Checking in"
+    emailTemplate: |-
+      Hi {first},
+
+      Just checking in to see how things are going. Let me know if there's anything I can help with.
+
+      {me}
+    massEmailSubject: "Class update"
+    massEmailTemplate: |-
+      Hi everyone,
+
+
+
+      {me}
+
+    # Log screen buttons: "Button label|Subject saved in Salesforce". Keys 1–9 pick the first nine.
+    subjects:
+      - "Attendance Verification|Contacted Student and verified attendance for this evening."
+      - "No Answer|Called student, no answer."
+      - "Left Voicemail|Called student and left a voicemail."
+      - "Texted Check-in|Texted student to check in."
+      - "Emailed Check-in|Emailed student to check in."
+      - "Absence Follow-up|Contacted student regarding a missed class."
+      - "Progress Check|Discussed course progress and grades with student."
+      - "Lab / Tech Help|Assisted student with a lab or technical issue."
+      - "Class Email|Sent class-wide email update."
+
+  # Google Calendar (read-only). Setup: SETUP-GOOGLE.md. demo: true shows fake events, no Google.
+  calendar:
+    enabled: true
+    demo: false
+    calendarId: primary
+    daysAhead: 7
+
+  # Docs: your own files kept inside Constellation (data\docs). Drop them in the Docs view.
+  docs:
+    enabled: true
+    maxUploadMb: 50

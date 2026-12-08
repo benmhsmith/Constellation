@@ -1,0 +1,60 @@
+name: Release
+
+# Push a tag like v0.9.0 (or create a release with a new tag on GitHub) to publish a version.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  zip:
+    name: Build the ZIP
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match package.json
+        id: v
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          if [ "$tag" != "$pkg" ]; then echo "::error::Tag v$tag but package.json says $pkg"; exit 1; fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+      - name: Package
+        run: |
+          name="Constellation-v${{ steps.v.outputs.version }}"
+          mkdir -p dist
+          git archive --format=zip --prefix="$name/" -o "dist/$name.zip" HEAD
+          (cd dist && sha256sum "$name.zip" > "$name.zip.sha256")
+          unzip -l "dist/$name.zip" | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip
+          path: dist/
+
+  publish:
+    name: Publish the release
+    needs: [ci, zip]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          pre=""; case "$GITHUB_REF_NAME" in v0.*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Constellation $GITHUB_REF_NAME" --generate-notes $pre

@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Code checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Syntax-check every JavaScript file
+        run: |
+          git ls-files '*.js' | while read -r f; do node --check "$f" || exit 1; done
+      - name: No organization or student data
+        env:
+          PRIVATE_PATTERNS: ${{ vars.PRIVATE_PATTERNS }}
+        run: scripts/check-private.sh
+      - name: Server starts in demo mode
+        run: |
+          cp config/config.example.yaml config/config.yaml
+          PORT=8099 npm start > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/ >/dev/null 2>&1; then echo "Server is up"; exit 0; fi
+            sleep 1
+          done
+          echo "::error::Server did not answer within 30 s"; cat server.log; exit 1
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('Dockerfile') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t constellation:ci .
+
+  windows:
+    name: Windows installer scripts
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse every .ps1 with Windows PowerShell 5.1, and check ASCII-only
+        shell: powershell
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Filter *.ps1 | Where-Object { $_.FullName -notmatch '\\node_modules\\' } | ForEach-Object {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errs)
+            foreach ($e in $errs) { Write-Host "::error file=$($_.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+            $bytes = [IO.File]::ReadAllBytes($_.FullName)
+            if ($bytes | Where-Object { $_ -gt 127 }) { Write-Host "::error file=$($_.Name)::Contains non-ASCII characters (PS 5.1 reads them wrong)"; $bad++ }
+            Write-Host "Checked $($_.Name)"
+          }
+          if ($bad) { exit 1 }
+      - name: Check the WPF window markup in setup.ps1 loads
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName PresentationFramework
+          $src = Get-Content tools\setup.ps1 -Raw
+          $m = [regex]::Matches($src, "(?s)@'\s*(<Window.*?</Window>)\s*'@")
+          if ($m.Count -eq 0) { Write-Host "No <Window> here-string found; skipping"; exit 0 }
+          foreach ($x in $m) { [void][xml]$x.Groups[1].Value }
+          Write-Host "XAML is well-formed ($($m.Count) window(s))"
+
+  # Standalone Windows installer. Runs once build/windows/build.ps1 exists; that script
+  # takes -Version and leaves dist\Constellation-Setup-<version>.exe. On pull requests the
+  # .exe is uploaded as a workflow artifact for testing; on version tags the Release workflow publishes it.
+  installer:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        shell: bash
+        run: if [ -f build/windows/build.ps1 ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "No build/windows/build.ps1 yet; skipping."; fi
+      - if: steps.has.outputs.yes == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Make sure Inno Setup 6 is installed
+        if: steps.has.outputs.yes == 'true'
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress }
+      - name: Build
+        if: steps.has.outputs.yes == 'true'
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { $v = "$v-ci.$env:GITHUB_RUN_NUMBER" }
+          ./build/windows/build.ps1 -Version $v
+          Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name | Set-Content "$($_.FullName).sha256" }
+      - if: steps.has.outputs.yes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/
