@@ -4,6 +4,7 @@
 import * as studio from '/studio.js';
 import * as dash from '/dash.js';
 import { state, saveLayout, newId } from '/kit.js';
+import { palette, applyTheme } from '/themes.js';
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -90,24 +91,25 @@ const badges = {};
 const viewEls = {};
 
 function drawSources() {
+  const P = palette();
   const svg = s('svg', { viewBox: '0 0 1040 150', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': `Sources. Live: ${[...live].join(', ') || 'none'}. Others planned.` });
   const by = Object.fromEntries(SOURCES.map((x) => [x.id, x]));
   for (const [a, b] of EDGES) {
     const A = by[a], B = by[b];
     const lit = live.has(a) || live.has(b);
-    const attrs = { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: '#fff', 'stroke-width': 1, 'stroke-opacity': lit ? 0.55 : 0.25 };
+    const attrs = { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: P.line, 'stroke-width': 1, 'stroke-opacity': lit ? 0.55 : 0.25 };
     if (!(live.has(a) && live.has(b))) attrs['stroke-dasharray'] = '3 5';
     svg.append(s('line', attrs));
   }
   for (const src of SOURCES) {
     const on = live.has(src.id);
     if (on) {
-      svg.append(s('circle', { cx: src.x, cy: src.y, r: 12, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.45 }));
-      svg.append(s('circle', { cx: src.x, cy: src.y, r: 4.5, fill: '#fff' }));
+      svg.append(s('circle', { cx: src.x, cy: src.y, r: 12, fill: 'none', stroke: P.on, 'stroke-opacity': 0.45 }));
+      svg.append(s('circle', { cx: src.x, cy: src.y, r: 4.5, fill: P.on }));
     } else {
-      svg.append(s('circle', { cx: src.x, cy: src.y, r: 3.5, fill: '#C9D8EE', 'fill-opacity': 0.7 }));
+      svg.append(s('circle', { cx: src.x, cy: src.y, r: 3.5, fill: P.off, 'fill-opacity': 0.7 }));
     }
-    const col = on ? '#FFFFFF' : '#93A4BF';
+    const col = on ? P.on : P.offText;
     svg.append(s('text', { x: src.x, y: src.y + 30, 'text-anchor': 'middle', 'font-family': 'Cascadia Mono, Consolas, monospace', 'font-size': 11, 'letter-spacing': 1.5, fill: col }, src.name));
     svg.append(s('text', { x: src.x, y: src.y + 44, 'text-anchor': 'middle', 'font-family': 'Cascadia Mono, Consolas, monospace', 'font-size': 9, 'letter-spacing': 1.5, fill: col, 'fill-opacity': 0.8 }, on ? 'LIVE' : 'PLANNED'));
   }
@@ -298,7 +300,7 @@ function drawChart(box, allBuckets, mode, { center = '', centerLabel = '', picke
     });
     const ring = h('div', { class: 'ring-chart', role: 'img', 'aria-label': summary },
       h('div', { class: 'ring-hole' }, h('span', { class: 'mono big' }, center), h('span', { class: 'label' }, centerLabel)));
-    ring.style.background = stops.length ? `conic-gradient(${stops.join(', ')})` : 'rgba(255,255,255,.1)';
+    ring.style.background = stops.length ? `conic-gradient(${stops.join(', ')})` : palette().empty;
     const legend = h('div', { class: 'legend' }, buckets.map((b) => {
       const sw = h('span', { class: 'sw' }); sw.style.background = b.color;
       return pickBtn(b, sw, h('span', { class: 'mono small' }, b.label), h('span', { class: 'mono small muted' }, String(b.items.length)));
@@ -310,7 +312,7 @@ function drawChart(box, allBuckets, mode, { center = '', centerLabel = '', picke
       const bar = h('div', { class: 'bar' });
       bar.style.height = `${Math.round((b.items.length / max) * 140)}px`;
       bar.style.borderColor = b.color;
-      bar.style.background = picked === b.key ? b.color : `${b.color}26`;
+      bar.style.background = picked === b.key ? b.color : `${b.color}${palette().barAlpha}`;
       return pickBtn(b, h('span', { class: 'mono small' }, String(b.items.length)), bar, h('span', { class: 'mono small muted' }, b.short ?? b.label));
     })));
   }
@@ -532,7 +534,12 @@ async function docsView(el) {
 
 // Text size (Settings → Appearance). Everything is sized in rem, so the root size scales the whole app.
 const FONT = { small: '14px', standard: '', large: '18px', xlarge: '20px' };
-function applyUi(ui) { document.documentElement.style.fontSize = FONT[ui?.fontSize] || ''; }
+function applyUi(ui) {
+  document.documentElement.style.fontSize = FONT[ui?.fontSize] || '';
+  const before = document.documentElement.dataset.theme || 'night';
+  applyTheme(ui?.theme);
+  if ((document.documentElement.dataset.theme || 'night') !== before && document.getElementById('sources')?.firstChild) drawSources(); // the map draws its own colors
+}
 
 // Outreach with no student report yet: one button, then one box to paste the report's address into.
 function outreachEmpty(el) {

@@ -79,11 +79,19 @@ column to that report.
 ## Settings
 Settings (bottom of the menu) is only for connections and a few general options. Nobody has to edit `config.yaml`.
 - One card each for You, Salesforce sign-in, Report links, Report fields, Vonage, Text Request, Google Calendar,
-  Messages, Alerts, **Appearance** (text size) and Share. Each card is a short question, the one thing it needs and a test.
+  Messages, Alerts, **Appearance** (theme and text size) and Share. Each card is a short question, the one thing it needs and a test.
 - **Share** downloads one setup file (reports, fields, templates, dashboards, menu items; no names, emails, sign-ins
   or student data). A teammate picks it in the installer. See `TEAM-SETUP.md`.
 
 Settings are saved in `data\settings.json` and win over `config\config.yaml`. Delete that file to go back to the yaml.
+
+
+### Themes
+
+Settings → Appearance → Theme changes the look right away, on this computer only:
+**Constellation Night** (the default), **Polaris Glass** (dark glass), **Eclipse Glass** (light glass),
+**Dusk** (warm, low blue light, good for evening classes) and **Quiet Paper** (flat and calm, no glow or motion).
+Every theme keeps the same layout, so nothing moves when you switch.
 
 ## Connected apps: how each one works, and what to try if it doesn't
 The installer and Settings keep their wording short on purpose. This is the longer version.
