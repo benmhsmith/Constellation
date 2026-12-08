@@ -4,6 +4,7 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { getConfig, CONFIG_FILE } from './core/config.js';
 import { log, errMsg } from './core/log.js';
 import { settingsRouter } from './settings.js';
@@ -12,6 +13,10 @@ const ROOT = path.resolve('.');
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT || 8080);
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+
+// Nothing here has a console on Windows, so whatever goes wrong ends up in the log file.
+process.on('uncaughtException', (e) => { log('uncaught:', e); });
+process.on('unhandledRejection', (e) => { log('unhandled:', e); });
 
 const app = express();
 app.disable('x-powered-by');
@@ -61,7 +66,14 @@ const cfg = getConfig();
 for (const [id, pcfg] of Object.entries(cfg.panels || {})) {
   if (!pcfg?.enabled) continue;
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Bad panel id: ${id}`);
-  const mod = await import(path.join(ROOT, 'panels', id, 'index.js'));
+  // A file URL, not a bare path: on Windows "C:\..." is not something import() accepts.
+  let mod;
+  try {
+    mod = await import(pathToFileURL(path.join(ROOT, 'panels', id, 'index.js')).href);
+  } catch (e) {
+    log(`panel ${id} could not be loaded:`, e);
+    throw e;
+  }
   const ctx = {
     id,
     config: () => getConfig().panels?.[id] ?? {},
@@ -99,5 +111,3 @@ if (HOST === '127.0.0.1') {
   const six = app.listen(PORT, '::1');
   six.on('error', (e) => log(`not listening on [::1]:${PORT} (${e.code || e.message}); 127.0.0.1 still works`));
 }
-process.on('uncaughtException', (e) => { log('uncaught:', e); });
-process.on('unhandledRejection', (e) => { log('unhandled:', e); });

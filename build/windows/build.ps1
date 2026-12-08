@@ -84,6 +84,7 @@ $psi.Arguments = 'server/index.js'
 $psi.WorkingDirectory = (Join-Path $Stage 'app')
 $psi.UseShellExecute = $false
 $psi.CreateNoWindow = $true
+$psi.RedirectStandardError = $true
 $psi.EnvironmentVariables['PORT'] = '8097'
 $psi.EnvironmentVariables['CONFIG_FILE'] = (Join-Path $try 'config.yaml')
 $psi.EnvironmentVariables['DATA_DIR'] = (Join-Path $try 'data')
@@ -99,6 +100,7 @@ try {
   }
 } finally { if (-not $p.HasExited) { $p.Kill() } }
 if (-not $up -or -not $up.ok) {
+  try { $errText = $p.StandardError.ReadToEnd(); if ($errText) { Write-Host $errText } } catch { }
   if (Test-Path -LiteralPath (Join-Path $try 'server.log')) { Get-Content -LiteralPath (Join-Path $try 'server.log') | Write-Host }
   throw 'The staged app did not answer on http://127.0.0.1:8097/api/health'
 }
