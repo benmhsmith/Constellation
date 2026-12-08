@@ -10,20 +10,20 @@ only the extension). Have the Vonage desktop app installed and signed in. Skip w
 
 ## Run the installer
 1. Double-click `Constellation-Setup-X.Y.Z.exe`. If Windows shows "Windows protected your PC", click
-   **More info**, then **Run anyway**. Then click **Install**. It needs no administrator password and no Docker.
-2. Follow the setup window that opens. It is one small step per page:
+   **More info**, then **Run anyway**. It needs no administrator password and no Docker.
+2. Follow its pages. It is one small step per page, all in that one window:
    - your first name and work email
-   - which students to show: choose **A teammate gave me a setup file** and pick `constellation-team-setup.json`
-   - the Salesforce sign-in tool, which it checks and installs for you
-   - the Salesforce sign-in, in your browser
-   - starting Constellation (less than a minute, nothing to do)
-   - **Calls**: test a call with Vonage, or Skip
-   - **Texts**: add the Text Request Chrome extension and sign in on the Text Request website, or Skip
-   - **Calendar**: choose the Google OAuth client JSON file and click Connect, or Skip
-3. On the last page click **Open Constellation**. There is now a **Constellation** icon on your desktop and in
-   the Start menu.
+   - which students to show: choose **A teammate gave me a setup file** and pick `constellation-team-setup.json`,
+     then click **Install** (a few seconds, nothing to do)
+   - **Sign in to Salesforce**: one button, then sign in on the page that opens in your browser
+   - **Calls**: test a call with Vonage and click **It works**, or **Skip**
+   - **Texts**: add the Text Request Chrome extension, sign in on the Text Request website and click **I have it**,
+     or **Skip**
+   - **Calendar**: choose the Google OAuth client JSON file and click Connect, or **Skip**
+3. On the last page leave **Open Constellation** ticked and click **Finish**. There is now a **Constellation** icon
+   on your desktop and in the Start menu.
 
-Closed the window half way? Open **Constellation setup** from the Start menu. Your answers are remembered.
+Skipped a step, or want to redo one? Run the installer again. Your settings are kept.
 
 ## First look
 Constellation opens on your **Dashboard**. It starts empty with one button, **Add a dashboard**: pick a report, add up

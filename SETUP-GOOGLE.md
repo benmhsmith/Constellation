@@ -34,7 +34,7 @@ If only **External** is offered (project not under your company's organization):
   delete the client and create a new one.)
 
 ## 5. Connect
-Installing now? On the setup window's **Calendar** page choose the downloaded JSON file, then click **Connect**.
+Installing now? On the installer's **Calendar** page choose the downloaded JSON file, then click **Connect**.
 Already installed? Open Constellation → **Settings → Google Calendar**, choose the file there, then **Connect**.
 
 By hand instead: save the file as `C:\Users\<you>\Constellation\secrets\google-oauth-client.json`.

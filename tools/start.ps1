@@ -13,23 +13,19 @@ function Oops([string]$m) {
   [System.Windows.MessageBox]::Show($m, 'Constellation', 'OK', 'Warning') | Out-Null
   exit 1
 }
-function Setup {
-  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'setup.ps1') + '"')
-}
 
-# Not set up yet (setup was closed early): open setup instead of an empty app.
+# Not set up yet (the installer was stopped half way, or your Constellation folder was removed): the installer does that.
 if (-not (Test-Path -LiteralPath (Join-Path $CstData 'config\config.yaml'))) {
-  if (-not $Background) { Setup }
-  exit 0
+  if ($Background) { exit 0 }
+  Oops 'Constellation is not set up on this computer yet. Run the Constellation installer (Constellation-Setup) again: it asks a few short questions and starts it.'
 }
 
 $r = CstEnsure 40
 if (-not $r.Ok) {
   switch ($r.Why) {
     'missing' { Oops 'Constellation is not completely installed. Run the Constellation installer again.' }
-    'other'   { Oops ('An older Constellation is still running at ' + $r.Base + ' (the Docker version). Open Docker Desktop, wait until it is running, then open "Constellation setup" from the Start menu: it switches the old one off.') }
-    'port'    { Oops ('Another program on this computer is using the address ' + $r.Base + '. Open "Constellation setup" from the Start menu: it picks a free one.') }
+    'other'   { Oops ('An older Constellation is still running at ' + $r.Base + ' (the Docker version). Open Docker Desktop, wait until it is running, then run the Constellation installer again: it switches the old one off.') }
+    'port'    { Oops ('Another program on this computer is using the address ' + $r.Base + '. Run the Constellation installer again: it picks a free one.') }
     default   { Oops ('Constellation did not start. Try the icon again in a moment. Details for whoever helps you: ' + $CstLog) }
   }
 }

@@ -2,6 +2,19 @@
 
 Full design history lives outside the repo. Each release's notes are on the GitHub Releases page.
 
+## v0.10.0 (2026-12-08)
+Setup is part of the Windows installer now. No second window.
+- `Constellation-Setup-0.10.0.exe` asks everything on its own pages: About you and Your students before the
+  copying; Salesforce sign-in, Calls, Texts and Calendar after it, each with Skip; a last page that lists what is
+  set up, with Open Constellation.
+- An update is Welcome, Install, Finish. It starts Constellation again by itself. Tick "Go through every connection
+  step again" on the first page to redo Salesforce, calls, texts or the calendar.
+- The separate setup window (`tools\setup.ps1`) and the "Constellation setup" Start-menu entry are gone. The work
+  behind the pages is `tools\setup-engine.ps1`, one hidden action per button.
+- Without the pages: `/VERYSILENT /STUDENTS=demo|team|own /NAME= /EMAIL= /TEAMFILE= /REPORT= /SFURL=`.
+- CI clicks through the real installer pages on a clean Windows machine and writes each page, with a picture, into
+  the build notes (`build/windows/walk.ps1`).
+
 ## v0.9.0 (2026-12-08)
 Standalone Windows app. Docker is gone.
 - One file to run: `Constellation-Setup-0.9.0.exe` (Inno Setup, per-user, no administrator rights). It carries the

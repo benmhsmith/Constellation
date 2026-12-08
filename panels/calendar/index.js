@@ -118,7 +118,7 @@ export function router(ctx) {
     const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync();
     const state = crypto.randomBytes(16).toString('hex');
     for (const [k, v] of pending) if (Date.now() - v.at > 600_000) pending.delete(k);
-    // ?return=installer: the setup wizard started this, so finish on a plain "go back to the installer" page.
+    // ?return=installer: the installer's Calendar page started this, so finish on a plain "go back to the installer" page.
     pending.set(state, { verifier: codeVerifier, redirectUri, at: Date.now(), installer: req.query.return === 'installer' });
     const url = client.generateAuthUrl({
       access_type: 'offline',
@@ -131,7 +131,7 @@ export function router(ctx) {
     res.json({ url });
   });
 
-  // A plain page for the setup wizard's sign-in (no script, no inline style: the app's own stylesheet).
+  // A plain page for the installer's sign-in (no script, no inline style: the app's own stylesheet).
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const page = (title, text) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/app.css"></head><body><main class="plain-page"><h1>${esc(title)}</h1><p>${esc(text)}</p></main></body></html>`;
 

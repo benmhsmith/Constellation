@@ -63,15 +63,6 @@ jobs:
             Write-Host "Checked $($_.Name)"
           }
           if ($bad) { exit 1 }
-      - name: Check the WPF window markup in setup.ps1 loads
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName PresentationFramework
-          $src = Get-Content tools\setup.ps1 -Raw
-          $m = [regex]::Matches($src, "(?s)@'\s*(<Window.*?</Window>)\s*'@")
-          if ($m.Count -eq 0) { Write-Host "No <Window> here-string found; skipping"; exit 0 }
-          foreach ($x in $m) { [void][xml]$x.Groups[1].Value }
-          Write-Host "XAML is well-formed ($($m.Count) window(s))"
 
   # Standalone Windows installer. build/windows/build.ps1 takes -Version and leaves
   # dist\Constellation-Setup-<version>.exe. On pull requests the .exe is uploaded as a workflow artifact
@@ -107,8 +98,9 @@ jobs:
         with:
           name: installer
           path: dist/
-      # The real test of the installer: this machine has never seen Constellation. Install it silently, walk the
-      # setup wizard with practice students under Windows PowerShell 5.1, restart the app, update it, uninstall it.
+      # The real test of the installer: this machine has never seen Constellation. Click through the installer's
+      # own pages with practice students (build/windows/walk.ps1), restart the app, update it, uninstall it,
+      # then install once more without the pages.
       - name: Install, set up, restart, update and uninstall on this clean machine
         if: steps.has.outputs.yes == 'true'
         shell: pwsh

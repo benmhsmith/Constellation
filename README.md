@@ -25,29 +25,34 @@ Don't use one of them? Skip its step in setup.
 1. Download the latest `Constellation-Setup-X.Y.Z.exe` from this repository's **Releases** page.
 2. Double-click it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**
    (the installer is not code-signed yet).
-3. Click **Install**. It copies the program in a few seconds and asks for no administrator password.
-
-Then the setup window opens. It is one small step per page, and everything is set up right there:
+3. Follow its pages.
+The installer is the whole setup: one window, one small step per page, in the standard Windows setup wizard.
 1. **Welcome**: a short list of what to sign in to before you start (the list above).
 2. **About you**: first name and work email.
-3. **Your students**: a teammate's setup file, your own report link, or practice students.
-4. **Salesforce tool**: checks for Salesforce's own sign-in tool and installs it if it is missing. The page moves on
-   by itself when the tool is there.
-5. **Salesforce sign-in**: opens Salesforce's own page in your browser.
-6. **Start**: writes your settings, starts Constellation, reads your student report and matches its columns
-   (name, phone, email). Less than a minute, nothing to do.
-7. **Calls**: do you call with Vonage? Test a call, or Skip.
-8. **Texts**: do you text with Text Request? Add the Chrome extension and sign in on the Text Request website, or Skip.
-9. **Calendar**: do you want Google Calendar? Choose the Google OAuth client JSON file and click Connect, or Skip.
-10. **Done**: a short list of what is set up. Click **Open Constellation**. It opens on your dashboard, which
-    starts empty with one button: **Add a dashboard**.
+3. **Your students**: a teammate's setup file, your own report link, or practice students. Then click **Install**.
+4. It copies the program (a few seconds, no administrator password), writes your settings and starts Constellation.
+5. **Sign in to Salesforce**: one button opens Salesforce's own page in your browser. If Salesforce's sign-in tool
+   is missing, the same page installs it first. When you are signed in, your student report is read and its
+   columns (name, phone, email) are matched for you.
+6. **Calls**: do you call with Vonage? Test a call and click **It works**, or **Skip**.
+7. **Texts**: do you text with Text Request? Add the Chrome extension, sign in on the Text Request website and click
+   **I have it**, or **Skip**.
+8. **Calendar**: do you want Google Calendar? Choose the Google OAuth client JSON file and click Connect, or **Skip**.
+9. The last page lists what is set up. Leave **Open Constellation** ticked and click **Finish**. It opens on your
+   dashboard, which starts empty with one button: **Add a dashboard**.
 
-Practice students skip steps 4 and 5. Anything you skip stays available in the app under **Settings**. Answers are
-saved as you go, so you can close the window and carry on later from **Constellation setup** in the Start menu.
+Practice students skip step 5. Anything you skip stays available in the app under **Settings**, and running the
+installer again shows the steps again.
 
-**To update**, run the newer `Constellation-Setup` file. It replaces the program and never touches your
-`config\config.yaml`, `.env`, `data\` or `secrets\`. The setup window then shows Welcome, a sign-in check and Start,
-plus any of Calls, Texts and Calendar that are not connected yet (tick the box on the first page to see all three again).
+**To update**, run the newer `Constellation-Setup` file and click **Install**. It replaces the program, starts it
+again and never touches your `config\config.yaml`, `.env`, `data\` or `secrets\`. It asks nothing, unless you are
+not signed in to Salesforce. To redo a connection, tick **Go through every connection step again** on the first page.
+
+**Without the pages** (for IT, or many computers): `Constellation-Setup-X.Y.Z.exe /VERYSILENT /STUDENTS=team
+/TEAMFILE="C:\path\constellation-team-setup.json" /NAME=Ana /EMAIL=ana@example.com`. `/STUDENTS` is `team`, `own`
+(with `/REPORT=<link>` and `/SFURL=<address>`) or `demo`. Each person still signs in to Salesforce as themselves:
+they run the installer once more and it goes straight to that page. `/VERYSILENT` alone updates a computer that
+is already set up.
 
 **To remove it**: Windows Settings → Apps → Installed apps → Constellation → Uninstall. Your own files in
 `C:\Users\<you>\Constellation` are kept; delete that folder yourself if you want them gone too.
@@ -119,7 +124,8 @@ The installer and Settings keep their wording short on purpose. This is the long
 ### Salesforce sign-in
 - You sign in on Salesforce's own page, through Salesforce's own command-line tool. Your password never goes into
   Constellation, and Constellation can only see and do what your own Salesforce account can.
-- To sign in again or as someone else: open **Constellation setup** from the Start menu, or in PowerShell run
+- To sign in again or as someone else: run the installer again and tick **Go through every connection step again**,
+  or in PowerShell run
   `sf org login web --alias work-org --instance-url https://yourschool.my.salesforce.com`, then Settings →
   Salesforce sign-in → **Find my sign-in**.
 - Practice safely: Settings → Salesforce sign-in → pick **demo**. Made-up students, nothing reaches Salesforce.
@@ -173,7 +179,7 @@ The installer and Settings keep their wording short on purpose. This is the long
 The program is in `C:\Users\<you>\AppData\Local\Programs\Constellation`. The installer replaces it on every update.
 - `runtime\constellation.exe` is the official Node.js for Windows under another name, so it is easy to spot in
   Task Manager. It runs the app in `app\`.
-- `tools\` holds the setup window (`setup.ps1`) and what the icon runs (`start.ps1`).
+- `tools\` holds what the icon runs (`start.ps1`) and the helper behind the installer's pages (`setup-engine.ps1`).
 
 Your own files are in `C:\Users\<you>\Constellation`. Nothing replaces them.
 
@@ -198,16 +204,17 @@ Tokens are never logged.
 ## Troubleshooting
 - The icon says Constellation did not start: look at `C:\Users\<you>\Constellation\data\server.log` (no tokens in it).
 - http://localhost/api/salesforce/whoami · http://localhost/api/salesforce/columns · http://localhost/api/health
-- Another program already uses http://localhost: setup moves Constellation to http://localhost:8080 by itself and
+- Another program already uses http://localhost: the installer moves Constellation to http://localhost:8080 by itself and
   tells you on the last page. By hand: put `DASH_PORT=8080` in `.env`, then click the Constellation icon.
 - To stop it: end **constellation.exe** in Task Manager. The icon starts it again.
 - It should not start with Windows: Task Manager → Startup apps → Constellation → Disable.
 
 ## Build the installer yourself
-On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version 0.9.0` writes
-`dist\Constellation-Setup-0.9.0.exe`. Every pull request builds it on GitHub and then installs it on a clean Windows
-machine, walks the setup window with practice students, restarts the app, updates it and uninstalls it
-(`build/windows/smoke.ps1`).
+On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version 0.10.0` writes
+`dist\Constellation-Setup-0.10.0.exe`. Every pull request builds it on GitHub and then installs it on a clean Windows
+machine, clicks through the installer's pages with practice students (`build/windows/walk.ps1` writes every page
+into the build notes, with a picture), restarts the app, updates it and uninstalls it (`build/windows/smoke.ps1`).
+The pages are Pascal code at the end of `build/windows/constellation.iss`.
 
 ## License
 MIT. See [LICENSE](LICENSE). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

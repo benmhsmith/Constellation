@@ -80,7 +80,7 @@ export async function settingsView(el) {
         h('div', { class: 'dc-actions' }, saveBtn('Save sign-in', () => ({ salesforce: { org: orgSel.value, ...(orgSel.value !== 'demo' ? { linkField: sf.orgs.includes(orgSel.value) ? undefined : 'WhatId', loginUrl: orgSel.value === sf.org || !sf.orgs.includes(orgSel.value) ? loginUrl.value.trim() : undefined } : {}) } }))),
         who.error && !demo ? h('p', { class: 'error small' }, `Salesforce said: ${who.error}`) : null,
         h('details', { class: 'help' }, h('summary', {}, 'Sign in again, or as someone else'),
-          h('p', { class: 'small' }, 'Easiest: open Constellation setup from the Start menu. It has a Sign in to Salesforce page and keeps all your settings.'),
+          h('p', { class: 'small' }, 'Easiest: run the Constellation installer again and tick "Go through every connection step again". It has a Sign in to Salesforce page and keeps all your settings.'),
           h('p', { class: 'small' }, 'Or paste this line into PowerShell, sign in on the page that opens, then click Find my sign-in above.'),
           field('Salesforce address', loginUrl), h('div', {}, cmd))]);
   }
