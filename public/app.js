@@ -215,7 +215,10 @@ function eventsOn(events, day) {
 function evRow(e, now = new Date()) {
   const cls = ['cal-ev'];
   if (evEnd(e) < now) cls.push('past');
-  return h('div', { class: cls.join(' ') }, h('span', { class: 'when' }, e.allDay ? 'all day' : tfmt(e.start)), h('span', { class: 'what' }, e.title));
+  if (e.color) cls.push(`cal-c${e.color}`);
+  // An event from a calendar you subscribe to says whose it is.
+  return h('div', { class: cls.join(' ') }, h('span', { class: 'when' }, e.allDay ? 'all day' : tfmt(e.start)),
+    h('span', { class: 'what' }, e.title, e.own === false && e.cal ? h('span', { class: 'cal-from' }, e.cal) : null));
 }
 async function refreshCalendar() {
   if (live.has('calendar')) {
@@ -240,7 +243,7 @@ function renderNext() {
   if (ev) {
     const st0 = evStart(ev);
     const day = st0 <= now || sameDay(st0, now) ? 'Today' : sameDay(st0, dayStart(now, 1)) ? 'Tomorrow' : st0.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-    kids.push(h('div', { class: 'next-title' }, ev.title), h('div', { class: 'next-when' }, ev.allDay ? `${day} · all day` : `${day} · ${tfmt(ev.start)} to ${tfmt(ev.end)}`));
+    kids.push(h('div', { class: 'next-title' }, ev.title), h('div', { class: 'next-when' }, `${ev.allDay ? `${day} · all day` : `${day} · ${tfmt(ev.start)} to ${tfmt(ev.end)}`}${ev.own === false && ev.cal ? ` · ${ev.cal}` : ''}`));
   } else if (!current) kids.push(h('p', { class: 'muted small' }, 'Nothing coming up in the next two weeks.'));
   if (current) kids.push(h('p', { class: 'muted small next-now' }, `Now: ${current.title}, until ${tfmt(current.end)}`));
   box.replaceChildren(...kids);
@@ -422,9 +425,44 @@ async function calendarView(el) {
   const openDay = (d) => { calMode = 'day'; calAt = dayStart(d); draw(); };
   // Month cells are narrow: 5:30 PM becomes 5:30p there, so more of the title fits.
   const tshort = (d) => tfmt(d).replace(':00', '').replace(/\s?AM/i, 'a').replace(/\s?PM/i, 'p');
-  const chip = (e, t, compact) => h('div', { class: `cal-chip${evEnd(e) < t ? ' past' : ''}`, title: `${e.allDay ? 'All day' : `${tfmt(e.start)} to ${tfmt(e.end)}`} · ${e.title}` },
-    h('span', { class: 'when' }, e.allDay ? 'all day' : compact ? tshort(e.start) : tfmt(e.start)), h('span', { class: 'what' }, e.title));
+  const theirs = (e) => e.own === false && e.cal;
+  const chip = (e, t, compact) => h('div', { class: `cal-chip${evEnd(e) < t ? ' past' : ''}${e.color ? ` cal-c${e.color}` : ''}`, title: `${e.allDay ? 'All day' : `${tfmt(e.start)} to ${tfmt(e.end)}`} · ${e.title}${theirs(e) ? ` · ${e.cal}` : ''}` },
+    h('span', { class: 'when' }, e.allDay ? 'all day' : compact ? tshort(e.start) : tfmt(e.start)), h('span', { class: 'what' }, e.title),
+    theirs(e) && !compact ? h('span', { class: 'from' }, e.cal) : null);
   const dayBtn = (d, text, label) => { const b = h('button', { type: 'button', class: 'cal-daybtn', 'aria-label': label || d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) }, text); b.addEventListener('click', () => openDay(d)); return b; };
+
+  // Your calendars in Google Calendar, yours and the ones you subscribe to: one switch each.
+  const note = h('p', { class: 'muted small cal-note', hidden: true });
+  const cals = h('div', { class: 'cal-cals' });
+  async function drawCals() {
+    let got = null;
+    try { got = await api('/api/calendar/calendars'); } catch { got = null; }
+    if (!got) { cals.replaceChildren(); return; }
+    if (!got.lists) {
+      const again = h('button', { type: 'button' }, 'Connect again');
+      again.addEventListener('click', async () => {
+        again.disabled = true;
+        try { location.href = (await api('/api/calendar/auth/start')).url; } catch (e) { again.disabled = false; toast(e.message, 'bad', 8000); }
+      });
+      cals.replaceChildren(h('p', { class: 'muted small' }, 'Want the calendars you subscribe to here too? Click Connect again once. Google asks for one more thing: to see the list of your calendars.'), again);
+      return;
+    }
+    if (got.calendars.length < 2) {
+      cals.replaceChildren(h('p', { class: 'muted small' }, 'Calendars you subscribe to in Google Calendar show up here by themselves.'));
+      return;
+    }
+    cals.replaceChildren(h('span', { class: 'label cal-cals-t' }, 'CALENDARS'), ...got.calendars.map((k) => {
+      const b = h('button', { type: 'button', class: `cal-switch cal-c${k.color}`, 'aria-pressed': String(k.on), title: k.on ? 'Shown. Click to hide it here.' : 'Hidden. Click to show it here.' },
+        h('span', { class: 'dot', 'aria-hidden': 'true' }), k.name);
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try { await api('/api/calendar/calendars', { method: 'PUT', body: { id: k.id, on: !k.on } }); } catch (e) { b.disabled = false; toast(e.message, 'bad', 8000); return; }
+        await Promise.all([drawCals(), draw()]);
+        refreshCalendar();
+      });
+      return b;
+    }));
+  }
 
   let seq = 0;
   async function draw() {
@@ -442,8 +480,11 @@ async function calendarView(el) {
       : calMode === 'week' ? `${from.toLocaleDateString([], { month: 'short', day: 'numeric' })} to ${dayStart(to, -1).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`
         : calAt.toLocaleDateString([], { month: 'long', year: 'numeric' });
     let events = [];
-    try { events = (await api(`/api/calendar/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`)).events; } catch (e) { if (mine === seq) body.replaceChildren(h('p', { class: 'error' }, e.message)); return; }
+    let failed = [];
+    try { const got = await api(`/api/calendar/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`); events = got.events; failed = got.failed || []; } catch (e) { if (mine === seq) body.replaceChildren(h('p', { class: 'error' }, e.message)); return; }
     if (mine !== seq) return;
+    note.hidden = !failed.length;
+    note.textContent = failed.length ? `Could not read: ${failed.join(', ')}. It may no longer be shared with you. Switch it off below to hide this.` : '';
     const days = [];
     for (let d = new Date(from); d < to; d = dayStart(d, 1)) days.push(d);
     if (calMode === 'day') {
@@ -474,8 +515,10 @@ async function calendarView(el) {
     h('div', { class: 'box' },
       h('div', { class: 'cal-bar' }, h('div', { class: 'seg' }, prev, now, next), title, modes),
       body,
+      note,
+      cals,
       cal.account ? h('p', { class: 'muted small cal-acct' }, cal.demo ? 'Practice events (demo calendar).' : `From ${cal.account}. Read-only.`) : null)));
-  await draw();
+  await Promise.all([draw(), drawCals()]);
 }
 // ── Docs: files kept inside Constellation ─────────────────────────
 const fsize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);

@@ -286,6 +286,8 @@ export async function settingsView(el) {
       const calId = input(st.calendar.calendarId, { maxlength: 200 });
       if (cal?.connected) {
         body.push(h('p', { class: 'muted' }, cal.demo ? 'Showing practice events. Turn off demo in config.yaml to connect your own calendar.' : 'Your Google Calendar is connected. Constellation can only read your events.'),
+          cal.demo || cal.lists ? null : h('p', { class: 'muted' }, 'To also see the calendars you subscribe to, click Connect once more. Google asks for one more thing: to see the list of your calendars.'),
+          cal.demo || cal.lists ? null : h('p', {}, connect),
           cal.demo ? null : h('p', {}, disc));
       } else {
         body.push(h('p', { class: 'muted' }, 'Do you want your Google Calendar in Constellation? Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
@@ -294,7 +296,7 @@ export async function settingsView(el) {
       }
       body.push(
         h('details', { class: 'help' }, h('summary', {}, 'Options'),
-          field('Calendar to show', calId, '"primary" is your main calendar.'),
+          field('Main calendar', calId, '"primary" is your own calendar. Calendars you subscribe to in Google Calendar are added by themselves: switch each one on or off on the Calendar page.'),
           h('div', { class: 'dc-actions' }, saveBtn('Save', () => ({ calendar: { calendarId: calId.value } })))),
         more('Google Calendar'),
         cal?.error ? h('p', { class: 'error small' }, cal.error) : null);

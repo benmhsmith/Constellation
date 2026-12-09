@@ -78,7 +78,9 @@ The menu on the left has four pages to start with, and each one starts empty wit
   1–9, optional comments, **Save to Salesforce**). If no report is set yet it shows **Add a report**.
   **Email the class** makes a Gmail draft with students in BCC. A red box means a log didn't save: click **Retry now**.
 - **Calendar**: your Google Calendar by **Day**, **Week** or **Month**. If it isn't connected yet it shows
-  **Add a calendar**. The right column shows **Next event** and today's list.
+  **Add a calendar**. The right column shows **Next event** and today's list. Calendars you subscribe to in Google
+  Calendar (a teammate's, a team calendar) show up too, each in its own colour, with a switch per calendar under
+  the view.
 - **Docs**: drop files in; PDFs, images and text open in the browser. Stored in `data\docs\files`.
 
 **+ Add** at the bottom of the menu makes your own menu item. Name it (for example "Exam results"), click
@@ -165,7 +167,8 @@ The installer and Settings keep their wording short on purpose. This is the long
   only if your IT team allows the Text Request extension.
 
 ### Google Calendar
-- Read-only. Constellation can see your events and nothing else. It cannot create, change or delete anything.
+- Read-only. Constellation can see your events and the list of your calendars, and nothing else. It cannot create,
+  change or delete anything.
 - It needs one small file, the **Google OAuth client JSON file**. That file identifies the Constellation app to
   Google. It is not anyone's sign-in and gives no access to anyone's calendar.
 - If a teammate already uses Constellation, they can send you their file (usually called
@@ -173,6 +176,13 @@ The installer and Settings keep their wording short on purpose. This is the long
   **Connect**, and sign in with your own work Google account.
 - Nobody on your team has the file yet: one person creates it once, about 10 minutes. Steps are in `SETUP-GOOGLE.md`.
 - No file? Skip it. Everything else works without the calendar.
+- **Other people's calendars**: subscribe to the calendar in Google Calendar (Other calendars → **+**). It then
+  appears in Constellation by itself, with its events marked by colour and name. The switches under the calendar
+  hide or show each one here; nothing changes in Google Calendar. A meeting that is on your calendar and on a
+  teammate's shows once. Constellation asks Google for two read-only things: your events, and the list of your
+  calendars.
+- Connected before version 0.11? You still see your own calendar. Click **Connect again** on the Calendar page
+  once to add the calendars you subscribe to.
 - To disconnect: Calendar → **Disconnect**, or remove "Constellation" at https://myaccount.google.com/permissions
 
 ## Where things are
@@ -210,8 +220,8 @@ Tokens are never logged.
 - It should not start with Windows: Task Manager → Startup apps → Constellation → Disable.
 
 ## Build the installer yourself
-On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version 0.10.0` writes
-`dist\Constellation-Setup-0.10.0.exe`. Every pull request builds it on GitHub and then installs it on a clean Windows
+On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version 0.11.0` writes
+`dist\Constellation-Setup-0.11.0.exe`. Every pull request builds it on GitHub and then installs it on a clean Windows
 machine, clicks through the installer's pages with practice students (`build/windows/walk.ps1` writes every page
 into the build notes, with a picture), restarts the app, updates it and uninstalls it (`build/windows/smoke.ps1`).
 The pages are Pascal code at the end of `build/windows/constellation.iss`.
