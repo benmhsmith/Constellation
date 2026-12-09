@@ -141,8 +141,8 @@ The installer and Settings keep their wording short on purpose. This is the long
 - Vonage does not appear under Windows Settings → Default apps. That is normal and is not the problem.
 
 ### Text Request (texts)
-- One click on **Text** copies your message and opens Text Request for that student's number. You paste, read it
-  over and press send yourself.
+- One click on **Text** copies your message and slides the Text Request panel out on this page, for that
+  student's number. You paste, read it over and press send yourself. Text never opens a new tab or window.
 - Two things must be true, both in Chrome: the Text Request **extension** is added, and you are signed in on the
   Text Request **website** (https://app.textrequest.com). The extension alone is not enough.
 - If Text Request doesn't open, a small bubble appears under the Text button and asks "are you signed in?". Click
@@ -151,15 +151,20 @@ The installer and Settings keep their wording short on purpose. This is the long
 - If the bubble says Text Request isn't on this page, the extension didn't mark the phone number. Click the
   extension's icon in the Chrome toolbar and check it is switched on. Then right-click the icon → **Manage
   extension** → Site access → **On all sites**, and reload Constellation.
-- How it works: the extension puts a small green paper airplane next to each phone number and only reacts to a real
-  mouse click on it. Constellation keeps those airplanes out of sight and puts the right one under your pointer
-  while you are on the Text button, so your click on Text is that click. Nothing visible moves.
+- How it works: the extension brings out a small green paper airplane when the mouse is on or near a phone number,
+  and only reacts to a real mouse click on that airplane. So every Text button carries its student's number,
+  see-through. With the pointer on Text, the extension brings out its airplane for that number, Constellation lays
+  it under your pointer, out of sight, and your click on Text is that click. Nothing visible moves.
+- The airplane needs a moment after the pointer arrives. If you click sooner than that, Constellation says "Click
+  Text once more" and highlights the same button.
+- Depending on the extension's version, the airplane may still show when you point at a phone number yourself.
+  Clicking it opens Text Request too, but without copying your message or adding the student to the log.
 - Constellation can't see inside Text Request, so "did it open" is judged from the screen (a panel or window
   appearing). If the bubble shows up even though Text Request did open, click **It did open** in the bubble and
   Constellation stops checking.
 - Test it any time in Settings → Text Request with your own cell number. Options there: show the extension's own
-  airplanes again, switch the "did it open" check on or off, open a web page instead of using the extension, and
-  **Copy details for support** (describes what the extension put on the page: tags and sizes, no student data, and
+  airplanes again, switch the "did it open" check on or off, and **Copy details for support** (describes what the
+  extension put on the page and what came out while the pointer was on Text: tags and sizes, no student data, and
   digits are replaced with #).
 - Good to know: to find phone numbers, the extension reads the page you have open, including student names. Use it
   only if your IT team allows the Text Request extension.

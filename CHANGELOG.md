@@ -2,6 +2,21 @@
 
 Full design history lives outside the repo. Each release's notes are on the GitHub Releases page.
 
+## v0.11.0 (2026-12-09)
+Text slides the Text Request panel out. No new tab.
+- The Text Request extension brings out its green paper airplane only while the mouse is on or near a phone number.
+  Each Text button now carries its student's number, see-through, so the pointer on Text counts. The airplane is
+  laid under the pointer, out of sight, and the one click on Text is a real click on it.
+- Text never opens a web page any more. The "open a web page instead" option is gone (`textRequestUrl` in
+  config.yaml is ignored); it opened a new window without the number.
+- Working down the list: the panel that is still open from the student before counts as open, so there is no
+  false "didn't open" bubble. An airplane floating over a neighbouring row is never used for this row.
+- A click before the airplane is out: "Click Text once more", with the same button highlighted.
+- Also found: an airplane kept in a closed part of the page (by where it is drawn), one that is only switched on
+  and off, and one inside a frame.
+- Settings → Text Request → Copy details for support now lists what the extension brought out while the pointer
+  was on Text.
+
 ## v0.10.0 (2026-12-08)
 Setup is part of the Windows installer now. No second window.
 - `Constellation-Setup-0.10.0.exe` asks everything on its own pages: About you and Your students before the

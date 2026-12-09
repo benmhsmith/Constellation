@@ -79,9 +79,9 @@ panels:
     # emailClient: mailto  → use Windows' default mail app instead.
     emailClient: gmail
     gmailAccount: ""
-    # "" = Text uses the Text Request Chrome extension (opens it for the student's number).
-    # Or a web address to open instead. Placeholders: {phone} (10 digits), {phone11}, {e164} (+1...), {message}.
-    textRequestUrl: ""
+    # Text uses the Text Request Chrome extension: its panel slides out for the student's number.
+    # true = also show the extension's own green paper airplanes.
+    showTextIcon: false
 
     # {first} = the student's first name. {me} = your myName.
     textTemplate: "Hi {first}, it's {me}. Just checking in. How's everything going this week?"

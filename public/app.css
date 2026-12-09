@@ -41,7 +41,7 @@ button {
   background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius);
   padding: 8px 14px; min-height: 40px;
 }
-button:hover:not(:disabled) { border-color: var(--star); color: var(--star); }
+button:hover:not(:disabled), .sf-text-wrap:hover > .sf-text:not(:disabled) { border-color: var(--star); color: var(--star); }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 1px solid var(--star); outline-offset: 3px; }
 button:disabled { opacity: .35; cursor: not-allowed; }
 button.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
@@ -338,6 +338,13 @@ input.dc-pagename { width: 240px; font-weight: 600; }
 /* v0.8.2: one-click Text. `armed` = the pointer is on Text and the extension's (invisible) icon sits under it,
    so the button can't show its own hover. `nudge` = "click this one again" after signing in. */
 button.armed { border-color: var(--star); color: var(--star); }
+/* v0.11: the student's number lies on the Text button, see-through, so the Text Request extension treats the
+   pointer on Text as a pointer on a phone number and brings out its icon. Whatever the extension does to a
+   number it finds (underline, colour, a border) stays out of sight here. */
+.sf-text-wrap { position: relative; display: inline-flex; }
+.sf-text-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 11px; line-height: 1; cursor: pointer; }
+.sf-text-n::selection, .sf-text-n *::selection { background: transparent; color: transparent; }
+.sf-text-n, .sf-text-n * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration: none !important; background: none !important; border-color: transparent !important; box-shadow: none !important; text-shadow: none !important; outline: 0 !important; }
 button.nudge { border-color: var(--gold); color: var(--gold); animation: tr-nudge 1.2s ease-in-out infinite; }
 @keyframes tr-nudge { 50% { box-shadow: 0 0 0 5px rgba(232, 194, 122, .22); } }
 @media (prefers-reduced-motion: reduce) { button.nudge { animation: none; box-shadow: 0 0 0 3px rgba(232, 194, 122, .3); } }
@@ -445,7 +452,7 @@ html[data-theme="eclipse"] .rail { border-radius: 0 22px 22px 0; }
 html[data-theme="eclipse"] button:not(.pick) { border-radius: 10px; background: rgba(255,255,255,.55); border-color: rgba(30,45,70,.18); }
 html[data-theme="eclipse"] button.link { background: transparent; }
 html[data-theme="eclipse"] button.primary { background: #18202E; color: #FFFFFF; border-color: #18202E; }
-html[data-theme="eclipse"] button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+html[data-theme="eclipse"] button:hover:not(:disabled), html[data-theme="eclipse"] .sf-text-wrap:hover > .sf-text:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 html[data-theme="eclipse"] .status { border-radius: 999px; background: rgba(255,255,255,.6); }
 html[data-theme="eclipse"] .nav a { border-radius: 12px; }
 html[data-theme="eclipse"] input[type="text"],
@@ -487,7 +494,7 @@ html[data-theme="paper"] .sf-meta,
 html[data-theme="paper"] table.t th { letter-spacing: .04em; }
 html[data-theme="paper"] button.primary { background: #3F6E66; color: #FFFFFF; border-color: #3F6E66; }
 html[data-theme="paper"] button.primary:hover:not(:disabled) { background: #335C55; color: #FFFFFF; }
-html[data-theme="paper"] button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+html[data-theme="paper"] button:hover:not(:disabled), html[data-theme="paper"] .sf-text-wrap:hover > .sf-text:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 html[data-theme="paper"] * { transition: none; animation: none; }
 html[data-theme="paper"] button.nudge { box-shadow: 0 0 0 3px rgba(133, 96, 15, .3); }
 /* Today's column in Calendar: a light tint on dark themes, a soft accent tint on light ones. */
