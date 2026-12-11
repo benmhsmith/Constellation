@@ -1,0 +1,62 @@
+# Arch Linux package for Constellation. Don't run makepkg here by hand: ./build.sh (next to this file)
+# fills in the version from package.json, packs the source and builds dist/constellation-<v>-1-any.pkg.tar.zst.
+pkgname=constellation
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Local student-outreach dashboard: Salesforce report, calls, texts, email and Google Calendar in one window'
+arch=('any')
+url='https://github.com/benmhsmith/constellation'
+license=('MIT')
+depends=('nodejs>=24' 'bash' 'curl')
+makedepends=('npm')
+optdepends=('google-chrome: open Constellation as an app window with your Chrome extensions and sign-ins (AUR)'
+            'chromium: the same with Chromium'
+            'npm: let setup install Salesforce'"'"'s sign-in tool (sf) for you'
+            'xdg-utils: open sign-in pages in your browser'
+            'libnotify: show a message when something goes wrong after starting it from the app menu')
+options=('!strip' '!debug')
+source=("constellation-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "constellation-$pkgver"
+  # Exact versions from package-lock.json, no install scripts.
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --cache "$srcdir/npm-cache"
+  # Pure JavaScript only, so one package fits every machine (arch=any).
+  if find node_modules -name '*.node' | grep -q .; then echo 'Native modules found; arch=any would be wrong.' >&2; return 1; fi
+  # Files only developers read.
+  find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.tsbuildinfo' \) -delete
+}
+
+check() {
+  # The app starts with practice students and answers on its health address.
+  cd "constellation-$pkgver"
+  local t="$srcdir/try" port=18097
+  mkdir -p "$t/data"
+  sed 's/^    org: .*/    org: demo/' config/config.example.yaml > "$t/config.yaml"
+  CONFIG_FILE="$t/config.yaml" DATA_DIR="$t/data" SECRETS_DIR="$t/data" PORT=$port HOST=127.0.0.1 node server/index.js > "$t/log" 2>&1 &
+  local pid=$! up=''
+  for _ in $(seq 1 40); do
+    if curl -fsS "http://127.0.0.1:$port/api/health" 2>/dev/null | grep -q "\"version\":\"$pkgver\""; then up=1; break; fi
+    sleep 0.5
+  done
+  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  [[ -n $up ]] || { cat "$t/log"; return 1; }
+}
+
+package() {
+  cd "constellation-$pkgver"
+  local lib="$pkgdir/usr/lib/constellation"
+  install -d "$lib/app/config" "$lib/tools"
+  cp -r server panels public node_modules package.json package-lock.json "$lib/app/"
+  install -m644 config/config.example.yaml "$lib/app/config/"
+  install -m755 build/linux/setup.mjs "$lib/tools/setup.mjs"
+  install -Dm755 build/linux/constellation "$pkgdir/usr/bin/constellation"
+  install -Dm644 build/linux/constellation.service "$pkgdir/usr/lib/systemd/user/constellation.service"
+  install -Dm644 build/linux/constellation.desktop "$pkgdir/usr/share/applications/constellation.desktop"
+  install -Dm644 public/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/constellation.svg"
+  install -Dm644 public/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/constellation.png"
+  install -Dm644 public/icon-192.png "$pkgdir/usr/share/icons/hicolor/192x192/apps/constellation.png"
+  install -Dm644 -t "$pkgdir/usr/share/doc/constellation" README.md SETUP-GOOGLE.md TEAM-SETUP.md
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/constellation/LICENSE"
+}

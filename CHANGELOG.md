@@ -2,6 +2,20 @@
 
 Full design history lives outside the repo. Each release's notes are on the GitHub Releases page.
 
+## Unreleased
+Constellation on Arch Linux.
+- New Arch package `constellation-<version>-1-any.pkg.tar.zst` (`build/linux/PKGBUILD`, built by `build/linux/build.sh`):
+  the same app, run by the system's Node.js 24+ as a systemd user service, opened in Chrome as an app window.
+  App-menu entry, icon, and a `constellation` command (`setup`, `signin`, `start`, `stop`, `restart`, `status`, `logs`).
+- `constellation setup` asks the Windows installer's questions in a terminal, writes `~/Constellation` in the same layout,
+  and can install Salesforce's `sf` tool for you. Options for a scripted setup: `--yes --students demo|team|own ...`.
+- Address on Linux is http://localhost:8080 (port 80 needs root there).
+- Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
+  now says which system it runs on.
+- CI builds the package in a clean Arch container and installs, sets up, restarts, updates and removes it. Releases
+  attach it next to the Windows installer.
+- Windows: no change beyond the Google sign-in page saying "setup window" instead of "installer window".
+
 ## v0.10.0 (2026-12-08)
 Setup is part of the Windows installer now. No second window.
 - `Constellation-Setup-0.10.0.exe` asks everything on its own pages: About you and Your students before the

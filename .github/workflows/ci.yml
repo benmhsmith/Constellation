@@ -64,6 +64,33 @@ jobs:
           }
           if ($bad) { exit 1 }
 
+  # Arch Linux package: built with makepkg in a clean Arch container, then installed, set up with practice
+  # students, restarted, updated and removed there (build/linux/smoke.sh). The package is uploaded as the
+  # "arch-package" artifact; on version tags the Release workflow attaches it to the release.
+  arch:
+    name: Arch Linux package
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel nodejs npm git curl desktop-file-utils
+      - uses: actions/checkout@v4
+      - name: Build (as a normal user, as makepkg wants)
+        run: |
+          useradd -m builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+          sudo -u builder git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sudo -u builder ./build/linux/build.sh --noconfirm
+          cd dist && for f in *.pkg.tar.zst; do sha256sum "$f" > "$f.sha256"; done
+      - name: Install, set up, restart, update and remove on this clean machine
+        run: ./build/linux/smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: |
+            dist/*.pkg.tar.zst
+            dist/*.pkg.tar.zst.sha256
+
   # Standalone Windows installer. build/windows/build.ps1 takes -Version and leaves
   # dist\Constellation-Setup-<version>.exe. On pull requests the .exe is uploaded as a workflow artifact
   # for testing; on version tags the Release workflow publishes it.

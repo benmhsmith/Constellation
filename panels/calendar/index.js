@@ -141,7 +141,7 @@ export function router(ctx) {
     const { code, state, error } = req.query;
     const p = pending.get(String(state || ''));
     if (error) {
-      if (p?.installer) { pending.delete(String(state)); return res.status(200).send(page('Google sign-in was cancelled', 'Nothing was connected. Go back to the Constellation installer window. You can try again there, or skip this step.')); }
+      if (p?.installer) { pending.delete(String(state)); return res.status(200).send(page('Google sign-in was cancelled', 'Nothing was connected. Go back to the Constellation setup window. You can try again there, or skip this step.')); }
       return res.redirect(`${home}?calendar=denied`);
     }
     if (!p || !code) return res.status(400).send('Sign-in link expired or invalid. Go back to Constellation and click Connect again.');
@@ -153,7 +153,7 @@ export function router(ctx) {
       saveTokens(tokens);
       cache.clear();
       log('calendar: connected');
-      if (p.installer) return res.send(page('Google Calendar is connected', 'You can close this tab and go back to the Constellation installer window.'));
+      if (p.installer) return res.send(page('Google Calendar is connected', 'You can close this tab and go back to the Constellation setup window.'));
       res.redirect(home);
     } catch (e) {
       log('calendar: sign-in failed:', e);

@@ -17,6 +17,7 @@ export async function settingsView(el) {
   const sfOn = K.live().has('salesforce');
   const calOn = K.enabled().has('calendar');
   const redraw = () => { el.replaceChildren(); settingsView(el); };
+  const linux = document.documentElement.dataset.platform === 'linux';
 
   async function save(body, msg = 'Saved') {
     await api('/api/settings/config', { method: 'PUT', body });
@@ -80,9 +81,12 @@ export async function settingsView(el) {
         h('div', { class: 'dc-actions' }, saveBtn('Save sign-in', () => ({ salesforce: { org: orgSel.value, ...(orgSel.value !== 'demo' ? { linkField: sf.orgs.includes(orgSel.value) ? undefined : 'WhatId', loginUrl: orgSel.value === sf.org || !sf.orgs.includes(orgSel.value) ? loginUrl.value.trim() : undefined } : {}) } }))),
         who.error && !demo ? h('p', { class: 'error small' }, `Salesforce said: ${who.error}`) : null,
         h('details', { class: 'help' }, h('summary', {}, 'Sign in again, or as someone else'),
-          h('p', { class: 'small' }, 'Easiest: run the Constellation installer again and tick "Go through every connection step again". It has a Sign in to Salesforce page and keeps all your settings.'),
-          h('p', { class: 'small' }, 'Or paste this line into PowerShell, sign in on the page that opens, then click Find my sign-in above.'),
-          field('Salesforce address', loginUrl), h('div', {}, cmd))]);
+          ...(linux
+            ? [h('p', { class: 'small' }, 'Easiest: in a terminal, run the line below, sign in on the page that opens, then click Find my sign-in above. It keeps all your settings.'),
+              h('div', {}, code('constellation signin'))]
+            : [h('p', { class: 'small' }, 'Easiest: run the Constellation installer again and tick "Go through every connection step again". It has a Sign in to Salesforce page and keeps all your settings.'),
+              h('p', { class: 'small' }, 'Or paste this line into PowerShell, sign in on the page that opens, then click Find my sign-in above.'),
+              field('Salesforce address', loginUrl), h('div', {}, cmd)]))]);
   }
 
   // 3 · report links
@@ -363,7 +367,7 @@ export async function settingsView(el) {
       } catch (e) { toast(e instanceof SyntaxError ? 'That isn\'t a Constellation setup file.' : e.message, 'bad', 9000); }
     });
     card('share', 'Share your setup with teammates', 'optional', 'One file with your reports, fields, dashboards and menu items',
-      [h('p', { class: 'muted' }, 'A setup file carries your report links, which column is which, message templates, alert numbers, dashboards and menu items. No names, emails, sign-ins or student data. Teammates pick it in the installer and sign in as themselves.'),
+      [h('p', { class: 'muted' }, 'A setup file carries your report links, which column is which, message templates, alert numbers, dashboards and menu items. No names, emails, sign-ins or student data. Teammates pick it in the installer (on Linux: constellation setup) and sign in as themselves.'),
         h('div', { class: 'f-row' },
           h('div', { class: 'f' }, h('span', { class: 'f-l' }, 'Give yours to a teammate'), h('a', { class: 'btn', href: '/api/settings/export', download: 'constellation-team-setup.json' }, 'Download setup file')),
           h('div', { class: 'f' }, h('span', { class: 'f-l' }, 'Use a teammate\'s'), file))]);
