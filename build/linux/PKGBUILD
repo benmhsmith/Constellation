@@ -40,7 +40,8 @@ check() {
     if curl -fsS "http://127.0.0.1:$port/api/health" 2>/dev/null | grep -q "\"version\":\"$pkgver\""; then up=1; break; fi
     sleep 0.5
   done
-  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  # wait reports the kill (exit 143), and makepkg runs this with errexit: don't let that end the check.
+  kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true
   [[ -n $up ]] || { cat "$t/log"; return 1; }
 }
 
