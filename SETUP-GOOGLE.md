@@ -41,6 +41,9 @@ By hand instead: save the file as `C:\Users\<you>\Constellation\secrets\google-o
 
 To disconnect: Calendar → **Disconnect**, or remove "Constellation" at https://myaccount.google.com/permissions
 
+Google's page lists two things Constellation may do, both read-only: see your events, and see the list of your
+calendars (so the ones you subscribe to show up too). Leave both ticked.
+
 ## Teammates
 The file from step 4 identifies the Constellation app, not you. With Audience **Internal**, anyone in your Google
 organization can use the same file: send it to them and they choose it in the installer's Calendar page, then
