@@ -15,6 +15,15 @@ Constellation on Arch Linux.
 - CI builds the package in a clean Arch container and installs, sets up, restarts, updates and removes it. Releases
   attach it next to the Windows installer.
 - Windows: no change beyond the Google sign-in page saying "setup window" instead of "installer window".
+## v0.11.0 (2026-12-09)
+Calendars you subscribe to show up in Constellation.
+- The Calendar page, Next event and today's list now include every calendar that is ticked in your Google Calendar:
+  your own plus the ones you subscribe to. Each calendar has its own colour, and its events say whose they are.
+- A switch per calendar under the view hides or shows it here. Nothing changes in Google Calendar.
+- The same meeting on your calendar and on a teammate's shows once.
+- One more read-only Google permission: the list of your calendars. If you connected before this version, your own
+  calendar keeps working as it was; click **Connect again** on the Calendar page once to add the others.
+- A calendar that can no longer be read (unshared, removed) is named in a note and does not hide the rest.
 
 ## v0.10.0 (2026-12-08)
 Setup is part of the Windows installer now. No second window.

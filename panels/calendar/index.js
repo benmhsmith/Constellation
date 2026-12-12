@@ -10,7 +10,12 @@ import { log, errMsg } from '../../server/core/log.js';
 
 export const meta = { title: 'Calendar' };
 
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+// Read-only, both: the events on your calendars, and the list of calendars you have in Google Calendar
+// (your own plus the ones you subscribe to). A sign-in made before 0.11 has only the first: it keeps working
+// and shows your main calendar until you click Connect again.
+const SCOPE_EVENTS = 'https://www.googleapis.com/auth/calendar.events.readonly';
+const SCOPE_LIST = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const COLORS = 6; // .cal-c0 to .cal-c5 in ui.css; 0 is your own calendar
 const SECRETS = process.env.SECRETS_DIR || path.resolve('secrets');
 const CLIENT_FILE = path.join(SECRETS, 'google-oauth-client.json');
 
@@ -24,6 +29,11 @@ export function router(ctx) {
   fs.mkdirSync(ctx.dataDir, { recursive: true });
   const pending = new Map(); // state → { verifier, redirectUri, at }
   const cache = new Map(); // range → { at, data }
+  let listCache = null; // { at, items } : your calendars in Google, kept for five minutes
+  // Which calendars you switched on or off here: { on: { <calendar id>: true | false } }. Anything not in it
+  // follows Google Calendar: shown when it is ticked there.
+  const prefsFile = path.join(ctx.dataDir, 'calendars.json');
+  const loadPrefs = () => { try { const j = JSON.parse(fs.readFileSync(prefsFile, 'utf8')); return { on: j.on && typeof j.on === 'object' ? j.on : {} }; } catch { return { on: {} }; } };
 
   const C = () => ({ calendarId: 'primary', daysAhead: 7, demo: false, ...ctx.config() });
 
@@ -68,7 +78,55 @@ export function router(ctx) {
     return { redirectUri: `http://127.0.0.1:${port}/api/calendar/auth/callback`, home: `http://localhost${port === '80' ? '' : `:${port}`}/#calendar` };
   }
 
+  const hasListScope = () => String(loadTokens()?.scope || '').split(/\s+/).includes(SCOPE_LIST);
+
+  // Your calendars as Google Calendar lists them, or null when this sign-in may not read the list.
+  async function googleCalendars(client) {
+    if (listCache && Date.now() - listCache.at < 300_000) return listCache.items;
+    if (!hasListScope()) return null;
+    try {
+      const { data } = await client.request({ url: 'https://www.googleapis.com/calendar/v3/users/me/calendarList', params: { minAccessRole: 'reader', maxResults: 250 } });
+      const items = (data.items || []).filter((x) => x && x.id && !x.deleted).map((x) => ({
+        id: String(x.id), name: String(x.summaryOverride || x.summary || x.id), primary: !!x.primary, selected: !!x.selected,
+      }));
+      listCache = { at: Date.now(), items };
+      return items;
+    } catch (e) {
+      if (e?.response?.status === 403) { log('calendar: this sign-in may not read the list of calendars; showing the main calendar only'); return null; }
+      throw e;
+    }
+  }
+  // The calendars to offer, in a steady order with a steady colour: yours first, then the others by name.
+  // on = shown here. An extra calendar typed in Settings ("Calendar to show") is added when it is not in the list.
+  function arrange(items, c) {
+    const prefs = loadPrefs().on;
+    const list = [...items].sort((a, b) => (b.primary - a.primary) || a.name.localeCompare(b.name));
+    if (c.calendarId && c.calendarId !== 'primary' && !list.some((x) => x.id === c.calendarId)) list.push({ id: c.calendarId, name: c.calendarId, primary: false, selected: true });
+    let others = 0;
+    return list.map((x) => ({
+      id: x.id, name: x.name, primary: x.primary, color: x.primary ? 0 : 1 + (others++ % (COLORS - 1)),
+      on: typeof prefs[x.id] === 'boolean' ? prefs[x.id] : (x.primary || x.selected),
+    }));
+  }
+
   // ── demo data (panels.calendar.demo: true) ───────────────────────
+  const DEMO_CALENDARS = [
+    { id: 'demo-mine', name: 'My calendar', primary: true, selected: true },
+    { id: 'demo-team', name: 'Team calendar', primary: false, selected: true },
+  ];
+  function demoTeamEvents(days, from = new Date()) {
+    const out = [];
+    for (let d = 0; d < days; d++) {
+      const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + d);
+      const wd = day.getDay();
+      const k = `${day.getMonth() + 1}-${day.getDate()}`;
+      const at = (h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).toISOString();
+      if (wd === 1) out.push({ id: `t${k}a`, title: 'Staff meeting', start: at(10, 0), end: at(10, 45), allDay: false });
+      if (wd === 3) out.push({ id: `t${k}b`, title: 'Campus open house', start: at(14, 0), end: at(16, 0), allDay: false });
+      if (wd === 5) out.push({ id: `t${k}c`, title: 'Grades due', start: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, end: (() => { const n = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })(), allDay: true });
+    }
+    return out;
+  }
   function demoEvents(days, from = new Date()) {
     const out = [];
     for (let d = 0; d < days; d++) {
@@ -89,11 +147,34 @@ export function router(ctx) {
   // ── routes ───────────────────────────────────────────────────────
   r.get('/status', (req, res) => {
     const c = C();
-    if (c.demo) return res.json({ demo: true, configured: true, connected: true, account: 'demo calendar' });
+    if (c.demo) return res.json({ demo: true, configured: true, connected: true, lists: true, account: 'demo calendar' });
     let configured = false;
     let error = null;
     try { configured = !!readClient(); } catch (e) { error = errMsg(e); }
-    res.json({ demo: false, configured, connected: !!loadTokens()?.refresh_token, account: loadTokens()?.account || null, error });
+    const connected = !!loadTokens()?.refresh_token;
+    // lists: this sign-in may read your list of calendars, so the ones you subscribe to show up too.
+    res.json({ demo: false, configured, connected, lists: connected && hasListScope(), account: loadTokens()?.account || null, error });
+  });
+
+  // Your calendars and which ones are shown here. lists: false = an older sign-in, your main calendar only.
+  r.get('/calendars', async (req, res) => {
+    const c = C();
+    if (c.demo) return res.json({ demo: true, lists: true, calendars: arrange(DEMO_CALENDARS, { calendarId: 'primary' }) });
+    const items = await googleCalendars(signedInClient());
+    if (!items) return res.json({ demo: false, lists: false, calendars: [] });
+    res.json({ demo: false, lists: true, calendars: arrange(items, c) });
+  });
+  // Switch one calendar on or off here. Nothing changes in Google Calendar.
+  r.put('/calendars', (req, res) => {
+    const id = String(req.body?.id || '').slice(0, 300);
+    if (!id || typeof req.body?.on !== 'boolean') throw httpErr(400, 'Which calendar, and on or off?');
+    const prefs = loadPrefs();
+    prefs.on[id] = req.body.on;
+    const keys = Object.keys(prefs.on);
+    if (keys.length > 500) for (const k of keys.slice(0, keys.length - 500)) delete prefs.on[k];
+    fs.writeFileSync(prefsFile, JSON.stringify(prefs), { mode: 0o600 });
+    cache.clear();
+    res.json({ ok: true });
   });
 
   // Settings: add the Google client file from the browser (the JSON downloaded from Google Cloud).
@@ -123,7 +204,7 @@ export function router(ctx) {
     const url = client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
-      scope: [SCOPE],
+      scope: [SCOPE_EVENTS, SCOPE_LIST],
       state,
       code_challenge_method: CodeChallengeMethod.S256,
       code_challenge: codeChallenge,
@@ -150,8 +231,11 @@ export function router(ctx) {
       const client = oauth(p.redirectUri);
       const { tokens } = await client.getToken({ code: String(code), codeVerifier: p.verifier, redirect_uri: p.redirectUri });
       if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Remove Constellation at myaccount.google.com/permissions and connect again.');
+      // Google lets you untick a permission on its page. Without the first one there is nothing to show.
+      if (tokens.scope && !String(tokens.scope).split(/\s+/).includes(SCOPE_EVENTS)) throw new Error('Google was not allowed to show your events. Click Connect again and leave the boxes on Google\'s page ticked.');
       saveTokens(tokens);
       cache.clear();
+      listCache = null;
       log('calendar: connected');
       if (p.installer) return res.send(page('Google Calendar is connected', 'You can close this tab and go back to the Constellation setup window.'));
       res.redirect(home);
@@ -168,6 +252,7 @@ export function router(ctx) {
     }
     fs.rmSync(tokenFile, { force: true });
     cache.clear();
+    listCache = null;
     res.json({ ok: true });
   });
 
@@ -184,26 +269,51 @@ export function router(ctx) {
       if (Number.isNaN(+from) || Number.isNaN(+to) || to <= from || to - from > 45 * 86_400_000) throw httpErr(400, 'Bad calendar range.');
       days = Math.ceil((to - from) / 86_400_000);
     }
-    if (c.demo) return res.json({ demo: true, events: demoEvents(days, from).filter((e) => new Date(e.end) > from && new Date(e.start) < to) });
-    const key = `${c.calendarId}|${from.toISOString()}|${to.toISOString()}`;
-    if (cache.has(key) && Date.now() - cache.get(key).at < 120_000) return res.json(cache.get(key).data);
+    const inRange = (e) => new Date(e.end) > from && new Date(e.start) < to;
+    // By start time; an all-day event (a plain date) counts from the start of that day here, so it comes first.
+    const startMs = (e) => (e.allDay && /^\d{4}-\d\d-\d\d$/.test(e.start) ? +new Date(+e.start.slice(0, 4), e.start.slice(5, 7) - 1, +e.start.slice(8, 10)) : Date.parse(e.start));
+    const byStart = (x, y) => (startMs(x) - startMs(y)) || (y.allDay - x.allDay) || x.title.localeCompare(y.title);
+    // Each event says which calendar it is from: cal (its name), color (0 = yours) and own.
+    const tag = (e, k) => ({ ...e, cal: k.name, color: k.color, own: k.primary });
+    if (c.demo) {
+      const shown = arrange(DEMO_CALENDARS, { calendarId: 'primary' }).filter((k) => k.on);
+      const events = shown.flatMap((k) => (k.id === 'demo-mine' ? demoEvents(days, from) : demoTeamEvents(days, from)).filter(inRange).map((e) => tag(e, k)));
+      return res.json({ demo: true, events: events.sort(byStart) });
+    }
     const client = signedInClient();
     const timeMin = from.toISOString();
     const timeMax = to.toISOString();
-    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.calendarId)}/events`;
     try {
-      const { data } = await client.request({ url, params: { timeMin, timeMax, singleEvents: true, orderBy: 'startTime', maxResults: 250 } });
-      const events = (data.items || [])
-        .filter((e) => e.status !== 'cancelled')
-        .map((e) => ({
-          id: e.id,
-          title: e.summary || '(no title)',
-          start: e.start?.dateTime || e.start?.date,
-          end: e.end?.dateTime || e.end?.date,
-          allDay: !e.start?.dateTime,
-        }));
-      if (data.summary) saveTokens({ account: data.summary });
-      const out = { demo: false, events };
+      const items = await googleCalendars(client);
+      // An older sign-in cannot read the list: your main calendar only, as before.
+      const shown = items ? arrange(items, c).filter((k) => k.on) : [{ id: c.calendarId, name: '', primary: true, color: 0, on: true }];
+      const key = `${shown.map((k) => k.id).join(',')}|${timeMin}|${timeMax}`;
+      if (cache.has(key) && Date.now() - cache.get(key).at < 120_000) return res.json(cache.get(key).data);
+      const got = await Promise.allSettled(shown.map((k) => client.request({
+        url: `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(k.id)}/events`,
+        params: { timeMin, timeMax, singleEvents: true, orderBy: 'startTime', maxResults: 250 },
+      })));
+      // One calendar that cannot be read (removed, or no longer shared) does not hide the others.
+      const failed = [];
+      let first = null;
+      const seen = new Set();
+      const events = [];
+      got.forEach((g, i) => {
+        const k = shown[i];
+        if (g.status !== 'fulfilled') { failed.push(k.name || k.id); first = first || g.reason; log(`calendar: "${k.name || k.id}" could not be read:`, g.reason); return; }
+        if (k.primary && g.value.data.summary) saveTokens({ account: g.value.data.summary });
+        for (const e of g.value.data.items || []) {
+          if (e.status === 'cancelled') continue;
+          const start = e.start?.dateTime || e.start?.date;
+          // The same meeting on two calendars (yours and a teammate's) shows once. Yours comes first in the list.
+          const same = `${e.iCalUID || e.id}|${start}`;
+          if (seen.has(same)) continue;
+          seen.add(same);
+          events.push(tag({ id: e.id, title: e.summary || '(no title)', start, end: e.end?.dateTime || e.end?.date, allDay: !e.start?.dateTime }, k));
+        }
+      });
+      if (failed.length === shown.length && first) throw first;
+      const out = { demo: false, events: events.sort(byStart), failed };
       if (cache.size > 24) cache.clear();
       cache.set(key, { at: Date.now(), data: out });
       res.json(out);
