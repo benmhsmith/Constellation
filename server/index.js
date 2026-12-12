@@ -14,7 +14,7 @@ const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT || 8080);
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
-// Nothing here has a console on Windows, so whatever goes wrong ends up in the log file.
+// Nothing here has a console on Windows (or under the Linux user service), so whatever goes wrong ends up in the log file.
 process.on('uncaughtException', (e) => { log('uncaught:', e); });
 process.on('unhandledRejection', (e) => { log('unhandled:', e); });
 
@@ -89,7 +89,7 @@ app.use('/api/settings', settingsRouter());
 
 app.get('/api/panels', (req, res) => {
   const d = getConfig().dashboard || {};
-  res.json({ title: d.title || 'Constellation', version: VERSION, panels });
+  res.json({ title: d.title || 'Constellation', version: VERSION, platform: process.platform, panels });
 });
 app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, panels: panels.map((p) => p.id) }));
 

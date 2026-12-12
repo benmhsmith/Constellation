@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Constellation on Linux (Arch and others). Installed as /usr/bin/constellation by the package.
+#
+#   constellation            make sure Constellation is running, then open it in a Chrome app window
+#   constellation setup      the short setup questions (the same ones the Windows installer asks)
+#   constellation signin     sign in to Salesforce again (or as someone else)
+#   constellation start | stop | restart | status | logs | url | version
+#   constellation serve      run the server in this terminal (what the systemd user service runs)
+#
+# Where things live (the same layout as on Windows):
+#   program:     $CONSTELLATION_APP   (default /usr/lib/constellation): app/ and tools/
+#   your files:  $CONSTELLATION_HOME  (default ~/Constellation): config/config.yaml, data/, secrets/, .env
+# The server runs as a systemd user service (constellation.service) and listens on this computer only.
+set -uo pipefail
+
+APP="${CONSTELLATION_APP:-/usr/lib/constellation}"
+HOME_DIR="${CONSTELLATION_HOME:-$HOME/Constellation}"
+NODE="${CONSTELLATION_NODE:-node}"
+LOG="$HOME_DIR/data/server.log"
+PIDFILE="$HOME_DIR/data/server.pid"
+UNIT=constellation.service
+# Linux does not let a normal program use port 80, so the address is http://localhost:8080 unless .env says otherwise.
+DEFAULT_PORT=8080
+
+say()  { printf '%s\n' "$*"; }
+die()  { printf 'Constellation: %s\n' "$*" >&2; notify "$*"; exit 1; }
+# A desktop pop-up when there is no terminal to read the message (started from the app menu).
+notify() { [[ -t 2 ]] && return 0; command -v notify-send >/dev/null 2>&1 && notify-send -a Constellation -i constellation 'Constellation' "$1" 2>/dev/null; return 0; }
+
+version() { "$NODE" -p "require(process.argv[1]).version" "$APP/app/package.json" 2>/dev/null; }
+port() {
+  local p=''
+  [[ -f "$HOME_DIR/.env" ]] && p=$(sed -n 's/^DASH_PORT=\([0-9][0-9]*\).*/\1/p' "$HOME_DIR/.env" | tail -n1)
+  printf '%s' "${p:-$DEFAULT_PORT}"
+}
+base() { local p; p=$(port); if [[ $p == 80 ]]; then printf 'http://localhost'; else printf 'http://localhost:%s' "$p"; fi; }
+# The version that answers on our port, or nothing.
+health() {
+  curl -fsS --max-time 3 "http://127.0.0.1:$(port)/api/health" 2>/dev/null \
+    | "$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);if(j.ok&&j.version)console.log(j.version)}catch{}})' 2>/dev/null
+}
+# True when something (anything) listens on that port.
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+has_systemd() { command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; }
+
+check_node() {
+  command -v "$NODE" >/dev/null 2>&1 || die "Node.js is missing. Install it with: sudo pacman -S nodejs"
+  local major; major=$("$NODE" -p 'process.versions.node.split(".")[0]')
+  (( major >= 24 )) || die "Node.js $major is too old; Constellation needs 24 or newer."
+  [[ -f "$APP/app/server/index.js" ]] || die "Constellation is not completely installed ($APP/app is missing). Reinstall the package."
+}
+
+cmd_serve() {
+  check_node
+  mkdir -p "$HOME_DIR/config" "$HOME_DIR/data" "$HOME_DIR/secrets"
+  chmod 700 "$HOME_DIR/secrets" 2>/dev/null || true
+  [[ -f "$HOME_DIR/config/config.yaml" ]] || die "Not set up yet. Run: constellation setup"
+  cd "$APP/app" || exit 1
+  export NODE_ENV=production HOST=127.0.0.1 PORT="$(port)"
+  export CONFIG_FILE="$HOME_DIR/config/config.yaml" DATA_DIR="$HOME_DIR/data" SECRETS_DIR="$HOME_DIR/secrets" LOG_FILE="$LOG"
+  export SF_DISABLE_LOG_FILE=true SF_DISABLE_TELEMETRY=true SF_DISABLE_AUTOUPDATE=true
+  # Salesforce sign-ins are kept in ~/.sfdx, encrypted with a key file there, not in the desktop keyring:
+  # the service has no keyring prompt to answer. `constellation signin` uses the same setting.
+  export SF_USE_GENERIC_UNIX_KEYCHAIN=true
+  exec "$NODE" server/index.js
+}
+
+stop_server() {
+  if has_systemd; then systemctl --user stop "$UNIT" 2>/dev/null; fi
+  if [[ -f "$PIDFILE" ]]; then kill "$(cat "$PIDFILE")" 2>/dev/null; rm -f "$PIDFILE"; fi
+  return 0
+}
+start_server() {
+  if has_systemd; then
+    systemctl --user daemon-reload 2>/dev/null
+    systemctl --user restart "$UNIT" && return 0
+  fi
+  # No systemd user session (a container, or a minimal setup): run it in the background ourselves.
+  mkdir -p "$HOME_DIR/data"
+  setsid "$0" serve >/dev/null 2>&1 < /dev/null &
+  echo $! > "$PIDFILE"
+}
+# Makes sure this install's server is running and answering. Quiet unless something is wrong.
+cmd_start() {
+  check_node
+  [[ -f "$HOME_DIR/config/config.yaml" ]] || die "Not set up yet. Run: constellation setup"
+  local want got p
+  want=$(version); got=$(health); p=$(port)
+  [[ -n $got && $got == "$want" ]] && return 0
+  if [[ -n $got ]]; then stop_server; sleep 1; fi              # our own older copy, right after an update
+  if port_busy "$p"; then stop_server; sleep 1; fi
+  port_busy "$p" && die "Another program is using port $p. Pick another with DASH_PORT=<port> in $HOME_DIR/.env, then run: constellation start"
+  start_server
+  for _ in $(seq 1 80); do
+    got=$(health)
+    [[ -n $got && $got == "$want" ]] && return 0
+    sleep 0.5
+  done
+  die "Constellation did not start. Its notes are in $LOG (and: journalctl --user -u constellation)"
+}
+
+# Chrome (or Chromium, Brave, Edge, Vivaldi) as an app window, so your extensions and sign-ins are there.
+# CONSTELLATION_BROWSER picks one by command name.
+cmd_open() {
+  local url b; url="$(base)/"
+  for b in ${CONSTELLATION_BROWSER:-} google-chrome-stable google-chrome chromium brave brave-browser microsoft-edge-stable vivaldi-stable; do
+    if command -v "$b" >/dev/null 2>&1; then
+      setsid "$b" --app="$url" --window-size=1440,960 >/dev/null 2>&1 < /dev/null &
+      return 0
+    fi
+  done
+  command -v xdg-open >/dev/null 2>&1 && { setsid xdg-open "$url" >/dev/null 2>&1 < /dev/null & return 0; }
+  say "Open $url in your browser."
+}
+
+# From the app menu before setup: open a terminal for the setup questions.
+in_terminal() {
+  local t
+  for t in ${TERMINAL:-} kitty alacritty foot wezterm konsole xfce4-terminal gnome-terminal kgx xterm; do
+    command -v "$t" >/dev/null 2>&1 || continue
+    case "$t" in
+      gnome-terminal|kgx) setsid "$t" -- "$0" "$@" >/dev/null 2>&1 & ;;
+      wezterm) setsid wezterm start -- "$0" "$@" >/dev/null 2>&1 & ;;
+      *) setsid "$t" -e "$0" "$@" >/dev/null 2>&1 & ;;
+    esac
+    return 0
+  done
+  return 1
+}
+
+cmd_default() {
+  if [[ ! -f "$HOME_DIR/config/config.yaml" ]]; then
+    if [[ -t 0 ]]; then exec "$0" setup; fi
+    in_terminal setup && exit 0
+    die "Constellation is not set up yet. Open a terminal and run: constellation setup"
+  fi
+  cmd_start
+  cmd_open
+}
+
+case "${1:-}" in
+  '')            cmd_default ;;
+  open)          cmd_start && cmd_open ;;
+  setup)         shift; check_node; exec "$NODE" "$APP/tools/setup.mjs" "$@" ;;
+  setup-window)  in_terminal setup || die "No terminal program found. Open a terminal and run: constellation setup" ;;
+  signin)        shift; check_node; exec "$NODE" "$APP/tools/setup.mjs" --signin "$@" ;;
+  serve)         cmd_serve ;;
+  start)         cmd_start && say "Constellation is running at $(base)" ;;
+  stop)          stop_server; say "Constellation is stopped." ;;
+  restart)       stop_server; sleep 1; cmd_start && say "Constellation is running at $(base)" ;;
+  status)        v=$(health); if [[ -n $v ]]; then say "Running: v$v at $(base)"; else say "Not running. Installed: v$(version)"; exit 3; fi ;;
+  logs)          if has_systemd; then journalctl --user -u "$UNIT" -n 100 --no-pager; else tail -n 100 "$LOG"; fi ;;
+  url)           base; echo ;;
+  version|-v|--version) version ;;
+  help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)             say "Unknown command: $1 (try: constellation help)"; exit 2 ;;
+esac

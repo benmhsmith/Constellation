@@ -1,0 +1,18 @@
+# Constellation's local server, for you only (a systemd user service). `constellation setup` enables it,
+# so it starts when you log in. It listens on 127.0.0.1 only. Logs: journalctl --user -u constellation
+[Unit]
+Description=Constellation (local student-outreach dashboard)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/constellation serve
+Restart=on-failure
+RestartSec=5
+# 3 = the port is taken by another program: retrying does not help.
+RestartPreventExitStatus=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

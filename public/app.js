@@ -619,6 +619,8 @@ async function renderSideDocs() {
 
 async function start() {
   const info = await api('/api/panels');
+  // Settings words its help for this computer: Windows (installer, PowerShell) or Linux (terminal commands).
+  document.documentElement.dataset.platform = info.platform || 'win32';
   live = new Set(info.panels.map((p) => p.id));
   enabled = new Set(live);
   if (enabled.has('calendar')) {
