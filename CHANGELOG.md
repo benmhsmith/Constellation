@@ -3,7 +3,18 @@
 Full design history lives outside the repo. Each release's notes are on the GitHub Releases page.
 
 ## v0.11.0 (2026-12-09)
-Text slides the Text Request panel out. No new tab.
+Calendars you subscribe to show up in Constellation. Text slides the Text Request panel out, with no new tab.
+
+Calendar
+- The Calendar page, Next event and today's list now include every calendar that is ticked in your Google Calendar:
+  your own plus the ones you subscribe to. Each calendar has its own colour, and its events say whose they are.
+- A switch per calendar under the view hides or shows it here. Nothing changes in Google Calendar.
+- The same meeting on your calendar and on a teammate's shows once.
+- One more read-only Google permission: the list of your calendars. If you connected before this version, your own
+  calendar keeps working as it was; click **Connect again** on the Calendar page once to add the others.
+- A calendar that can no longer be read (unshared, removed) is named in a note and does not hide the rest.
+
+Text
 - The Text Request extension brings out its green paper airplane only while the mouse is on or near a phone number.
   Each Text button now carries its student's number, see-through, so the pointer on Text counts. The airplane is
   laid under the pointer, out of sight, and the one click on Text is a real click on it.
