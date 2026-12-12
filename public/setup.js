@@ -194,16 +194,11 @@ export async function settingsView(el) {
     const TR_APP = 'https://app.textrequest.com/';
     const BLIND = 'constellation:trBlind';
     const isBlind = () => { try { return localStorage.getItem(BLIND) === '1'; } catch { return false; } };
-    const mode = select([['ext', 'The Text Request Chrome extension (recommended)'], ['url', 'Just open a web page (I\'ll paste the number myself)']], sf.textRequestUrl ? 'url' : 'ext');
-    const url = input(sf.textRequestUrl, { placeholder: 'https://…', inputmode: 'url' });
-    const urlF = field('Page to open', url, 'For example your school\'s Text Request compose page.');
     const showIcon = h('input', { type: 'checkbox', checked: sf.showTextIcon });
     const showF = h('label', { class: 'f-check' }, showIcon, 'Show the extension\'s own green paper airplanes next to the numbers.');
     const check = h('input', { type: 'checkbox', checked: !isBlind() });
     check.addEventListener('change', () => { try { if (check.checked) localStorage.removeItem(BLIND); else localStorage.setItem(BLIND, '1'); } catch { /* private mode */ } });
     const checkF = h('label', { class: 'f-check' }, check, 'After I click Text, check that Text Request opened and tell me if it didn\'t.');
-    const sync = () => { urlF.hidden = mode.value !== 'url'; showF.hidden = checkF.hidden = mode.value === 'url'; };
-    mode.addEventListener('change', sync); sync();
 
     // Try it here with your own number: the same one-click Text button as in Outreach.
     const numIn = input('', { placeholder: 'Your own cell number', inputmode: 'tel', autocomplete: 'tel' });
@@ -223,20 +218,23 @@ export async function settingsView(el) {
         : 'The click reached the extension, but nothing opened. Are you signed in on the Text Request website? Click Sign in to Text Request above, then try again.', 'bad');
     };
     const tryBtn = h('button', { type: 'button', class: 'sf-text' }, 'Text');
-    tryBtn.addEventListener('click', async () => { say('Opening…', 'muted'); report(await openTextRequest(sample, mine), 'pressed from code'); });
+    tryBtn.addEventListener('click', async () => { say('Opening…', 'muted'); const res = await openTextRequest(sample, mine); report({ ...res, found: res.found || tryBtn.classList.contains('armed') }, 'pressed from code'); });
     armText(wrap, () => mine, { onClick: async (btn, opened) => { say('Opening…', 'muted'); const signs = await opened; report({ found: true, opened: signs.length > 0, signs, refused: [] }, 'real click'); } });
     const show = h('button', { type: 'button' }, 'Show my number');
     show.addEventListener('click', () => {
       const d = numIn.value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
       if (d.length !== 10) { numIn.focus(); return toast('Type a 10-digit number to test with.', 'bad'); }
+      const shownAs = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+      const onBtn = h('span', { class: 'sf-text-n', 'aria-hidden': 'true' }, shownAs); // as in Outreach: the number lies on the button
+      onBtn.addEventListener('click', () => tryBtn.click());
       sample.replaceChildren(
-        h('div', { class: 'sf-who' }, h('div', {}, h('div', { class: 'sf-name' }, 'Test student'), h('div', { class: 'muted small' }, h('span', { class: 'sf-phone' }, `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`), ' · test@example.com'))),
-        h('div', { class: 'sf-btns' }, tryBtn));
+        h('div', { class: 'sf-who' }, h('div', {}, h('div', { class: 'sf-name' }, 'Test student'), h('div', { class: 'muted small' }, h('span', { class: 'sf-phone' }, shownAs), ' · test@example.com'))),
+        h('div', { class: 'sf-btns' }, h('span', { class: 'sf-text-wrap' }, tryBtn, onBtn)));
       sample.hidden = false;
       mine = new WeakSet([sample, ...sample.querySelectorAll('*')]);
       stopHide?.();
       stopHide = sf.showTextIcon ? null : hideForeign(wrap, mine);
-      say('Now click Text. Text Request should open for your number.', 'muted');
+      say('Now move the mouse onto Text, wait a second, and click. Text Request should slide out for your number.', 'muted');
     });
     // What the extension put on this page, as plain text, for whoever supports Constellation.
     const details = area('', { rows: 6, readonly: true, class: 'tr-details', 'aria-label': 'Text Request details', hidden: true });
@@ -251,7 +249,7 @@ export async function settingsView(el) {
     ok.addEventListener('change', async () => { await saveLayout({ setup: { ...st.setup, text: ok.checked } }); redraw(); });
     const store = h('a', { class: 'btn', href: 'https://chromewebstore.google.com/search/Text%20Request', target: '_blank', rel: 'noopener' }, 'Get the Chrome extension');
     const signIn = h('a', { class: 'btn', href: TR_APP, target: '_blank', rel: 'noopener' }, 'Sign in to Text Request');
-    card('text', 'Text Request (texts)', st.setup.text ? 'done' : 'todo', st.setup.text ? (sf.textRequestUrl ? 'Text opens your Text Request page' : 'Text opens Text Request for the student\'s number') : 'Do you text students with Text Request?',
+    card('text', 'Text Request (texts)', st.setup.text ? 'done' : 'todo', st.setup.text ? 'Text opens Text Request for the student\'s number' : 'Do you text students with Text Request?',
       [h('p', { class: 'muted' }, 'Do you text students with Text Request? Two things make the Text button work:'),
         h('p', {}, '1. The Text Request extension is added to Chrome. ', store),
         h('p', {}, '2. You are signed in on the Text Request website, in Chrome. The extension alone is not enough. ', signIn),
@@ -260,8 +258,8 @@ export async function settingsView(el) {
         outcome, details,
         h('label', { class: 'f-check' }, ok, 'Text Request opened. It works.'),
         h('details', { class: 'help' }, h('summary', {}, 'Options'),
-          field('When I click Text, open', mode), urlF, showF, checkF,
-          h('div', { class: 'dc-actions' }, saveBtn('Save', () => ({ salesforce: { textRequestUrl: mode.value === 'url' ? url.value : '', showTextIcon: mode.value === 'ext' && showIcon.checked } })), copyDetails)),
+          showF, checkF,
+          h('div', { class: 'dc-actions' }, saveBtn('Save', () => ({ salesforce: { showTextIcon: showIcon.checked } })), copyDetails)),
         more('Text Request')]);
   }
 
