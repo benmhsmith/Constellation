@@ -118,7 +118,6 @@ export function router(ctx) {
       myEmail: c.myEmail || '',
       emailClient: c.emailClient || 'gmail',
       gmailAccount: c.gmailAccount || c.myEmail || '',
-      textRequestUrl: c.textRequestUrl || '',
       showTextIcon: !!c.showTextIcon, // the extension's own airplane icons stay visible next to the numbers
       textTemplate: c.textTemplate || '',
       emailSubject: c.emailSubject || '',

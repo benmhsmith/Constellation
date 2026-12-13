@@ -55,11 +55,6 @@ function configOverlay(body, cur) {
     if (sfIn.extraColumns !== undefined) sf.extraColumns = (Array.isArray(sfIn.extraColumns) ? sfIn.extraColumns : []).map((x) => line(x, 200)).filter(Boolean).slice(0, 20);
     for (const k of ['myName', 'myEmail', 'gmailAccount']) if (sfIn[k] !== undefined) sf[k] = line(sfIn[k], 120);
     if (sfIn.emailClient !== undefined) sf.emailClient = sfIn.emailClient === 'mailto' ? 'mailto' : 'gmail';
-    if (sfIn.textRequestUrl !== undefined) {
-      const u = line(sfIn.textRequestUrl, 500);
-      if (u && !/^https:\/\//i.test(u)) throw err(400, 'The Text Request address must start with https://');
-      sf.textRequestUrl = u;
-    }
     if (sfIn.showTextIcon !== undefined) sf.showTextIcon = !!sfIn.showTextIcon;
     for (const k of TEXT_KEYS) if (sfIn[k] !== undefined) sf[k] = str(sfIn[k], 4000);
     if (sfIn.subjects !== undefined) {
@@ -197,7 +192,7 @@ function exportSetup() {
   const sf = cfg.panels?.salesforce || {};
   const org = sf.org && sf.org !== 'demo' ? sf.org : Object.keys(sf.orgs || {}).find((k) => k === 'work-org') || '';
   const shared = {};
-  for (const k of [...TEXT_KEYS, 'subjects', 'gradeThreshold', 'activityAlertDays', 'gradedAlertDays', 'attendance', 'extraColumns', 'textRequestUrl', 'showTextIcon', 'emailClient']) if (sf[k] !== undefined) shared[k] = sf[k];
+  for (const k of [...TEXT_KEYS, 'subjects', 'gradeThreshold', 'activityAlertDays', 'gradedAlertDays', 'attendance', 'extraColumns', 'showTextIcon', 'emailClient']) if (sf[k] !== undefined) shared[k] = sf[k];
   return {
     constellationSetup: 1,
     exportedAt: new Date().toISOString(),
@@ -257,7 +252,7 @@ export function settingsRouter() {
         ...Object.fromEntries(PROFILE_COLS.map((k) => [k, prof[k] ?? sf[k] ?? ''])),
         extraColumns: Array.isArray(sf.extraColumns) ? sf.extraColumns : [],
         myName: sf.myName || '', myEmail: sf.myEmail || '', gmailAccount: sf.gmailAccount || '', emailClient: sf.emailClient || 'gmail',
-        textRequestUrl: sf.textRequestUrl || '', showTextIcon: !!sf.showTextIcon,
+        showTextIcon: !!sf.showTextIcon,
         ...Object.fromEntries(TEXT_KEYS.map((k) => [k, sf[k] || ''])),
         subjects: Array.isArray(sf.subjects) ? sf.subjects : [],
         gradeThreshold: Number(sf.gradeThreshold ?? 70), activityAlertDays: Number(sf.activityAlertDays ?? 2), gradedAlertDays: Number(sf.gradedAlertDays ?? 7),

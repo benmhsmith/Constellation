@@ -96,21 +96,14 @@ export async function mount(root, { api, toast, h, setBadge = () => {} }) {
     openExternal(`tel:${digits(st.phone)}`);
     await addPending(st, 'Call');
   }
-  // textRequestUrl may hold placeholders: {phone} = 10 digits, {phone11} = 1 + 10 digits,
-  // {e164} = +1 + 10 digits, {message} = the filled text template. All URL-encoded.
-  function textLink(tpl, phone, msg) {
-    const d = digits(phone).replace(/^\+/, '');
-    const ten = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
-    const enc = encodeURIComponent;
-    return String(tpl).replaceAll('{phone}', enc(ten)).replaceAll('{phone11}', enc(ten.length === 10 ? `1${ten}` : ten))
-      .replaceAll('{e164}', enc(ten.length === 10 ? `+1${ten}` : `+${ten}`)).replaceAll('{message}', enc(msg));
-  }
   // ── Text ─────────────────────────────────────────────────────────
-  // One click. While the pointer is on a Text button, the Text Request extension's own icon for that row
-  // sits under it, invisible (armText, set up at the bottom). So the click is a real click on the extension,
-  // which is the only kind it answers. textClicked() runs for that click. doText() is what is left for
-  // clicks that reach the button itself: Text set to open a web page, the keyboard, or an icon that
-  // wasn't on the page yet.
+  // One click, and never a new tab: Text always goes through the Text Request extension, whose panel slides
+  // out on this page. The extension shows its icon when the mouse is on a phone number, so each Text button
+  // has the student's number lying on it, see-through (.sf-text-n). While the pointer is on Text, the icon
+  // the extension brings out sits under it, invisible (armText, set up at the bottom). So the click is a
+  // real click on the extension, which is the only kind it answers. textClicked() runs for that click.
+  // doText() is what is left for clicks that reach the button itself: the keyboard, or an icon that wasn't
+  // on the page yet.
   const byId = (id) => (roster?.students || []).find((s) => s.id === id);
   const BLIND = 'constellation:trBlind'; // '1' = don't check whether Text Request opened (the check was wrong here)
   const blind = () => { try { return localStorage.getItem(BLIND) === '1'; } catch { return false; } };
@@ -126,6 +119,7 @@ export async function mount(root, { api, toast, h, setBadge = () => {} }) {
     if (!st) return;
     lastReal = Date.now();
     closeBubble();
+    btn.classList.remove('nudge');
     const ok = copying?.id === st.id ? await copying.ok : await copy(fill(cfg.textTemplate, st.name));
     copying = null;
     if (blind()) return textDone(st, ok);
@@ -144,18 +138,17 @@ export async function mount(root, { api, toast, h, setBadge = () => {} }) {
   }
   async function doText(st, btn, ev) {
     if (Date.now() - lastReal < 1500 || texting === st.id) return; // the second half of a double-click
+    btn?.classList.remove('nudge');
     const ok = await copy(fill(cfg.textTemplate, st.name));
-    if (cfg.textRequestUrl) {
-      openExternal(textLink(cfg.textRequestUrl, st.phone, fill(cfg.textTemplate, st.name)), 'textrequest');
-      return textDone(st, ok);
-    }
     closeBubble();
     texting = st.id;
     const res = await openTextRequest(btn?.closest('.sf-row'), mine).finally(() => { texting = null; });
-    if (!res.found) return trBubble(st, 'noext');
     if (res.opened) return textDone(st, ok);
+    // `armed`: the icon is under the pointer after all, found by where it is drawn.
+    if (!res.found && !btn?.classList.contains('armed')) return trBubble(st, 'noext');
     // The icon is there now, but it only answers a real mouse click and this one went to the button.
-    if (ev?.detail > 0) return toast('Text Request was still getting ready. Click Text again.', 'info', 7000);
+    // It is under the pointer by now, so point at the same button: one more click does it.
+    if (ev?.detail > 0) { btn?.classList.add('nudge'); return toast(`Text Request was still getting ready. Click Text for ${first(st.name)} once more.`, 'info', 7000); }
     trBubble(st, asked.has(st.id) ? 'still' : 'ask');
   }
 
@@ -463,7 +456,11 @@ export async function mount(root, { api, toast, h, setBadge = () => {} }) {
       h('div', { class: 'sf-btns' },
         h('button', { onclick: () => doCall(st), disabled: noPhone, title: noPhone ? 'No phone on the report' : `Call ${st.phone}` }, 'Call'),
         h('button', { onclick: () => doCopyNumber(st), disabled: noPhone, title: 'Copy number' }, 'Copy #'),
-        h('button', { class: 'sf-text', 'data-sfid': st.id, onclick: (e) => doText(st, e.currentTarget, e), disabled: noPhone, title: 'Copy the message and open Text Request for this number' }, 'Text'),
+        // The number lies on the button, see-through: to the Text Request extension the pointer on Text is a
+        // pointer on this student's phone number. A click that lands on it counts as a click on the button.
+        h('span', { class: 'sf-text-wrap', title: noPhone ? 'No phone on the report' : 'Copy the message and open Text Request for this number' },
+          h('button', { class: 'sf-text', 'data-sfid': st.id, onclick: (e) => doText(st, e.currentTarget, e), disabled: noPhone }, 'Text'),
+          noPhone ? null : h('span', { class: 'sf-text-n', 'aria-hidden': 'true', onclick: (e) => doText(st, e.currentTarget.previousElementSibling, e) }, st.phone)),
         h('button', { onclick: () => doEmail(st), disabled: noEmail, title: noEmail ? 'No email on the report' : st.email }, 'Email'),
         h('button', { class: 'primary', onclick: () => openLog({ mode: 'one', id: st.id, name: st.name, kind: st.pendingKind }) }, 'Log')));
   }
@@ -505,12 +502,12 @@ export async function mount(root, { api, toast, h, setBadge = () => {} }) {
     root.replaceChildren(h('div', { class: 'sf' }, header(), alerts(), waiting(), list(), history()));
     mine = new WeakSet(root.querySelectorAll('*'));
     stopHiding?.();
-    stopHiding = !cfg.showTextIcon && !cfg.textRequestUrl ? hideForeign(root, mine) : null;
+    stopHiding = !cfg.showTextIcon ? hideForeign(root, mine) : null;
     if (openHist) root.querySelector('.sf-history').open = true;
   }
 
   // ── start ────────────────────────────────────────────────────────
-  armText(root, () => mine, { isOn: () => !!cfg && !cfg.textRequestUrl, onDown: textDown, onClick: textClicked });
+  armText(root, () => mine, { isOn: () => !!cfg, onDown: textDown, onClick: textClicked });
   root.replaceChildren(h('p', { class: 'muted' }, 'Loading roster…'));
   cfg = await api('/config');
   api('/whoami').then((w) => { who = w; }).catch(() => {});
