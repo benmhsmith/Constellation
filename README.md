@@ -3,7 +3,8 @@
 A local "single pane of glass" for student outreach: Salesforce (roster, logging, and Canvas grades/hours
 as synced into your Salesforce report), Google Calendar (read-only), Gmail/Vonage/TextRequest hand-offs,
 and your own documents.
-A normal Windows app with its own installer: no Docker, no administrator rights. It runs on your own PC at
+A normal Windows app with its own installer: no Docker, no administrator rights. Also on Arch Linux as a
+package (see [Install on Arch Linux](#install-on-arch-linux)). It runs on your own PC at
 http://localhost and opens in your own Chrome, so your Chrome sign-ins and extensions work inside it.
 No AI anywhere. No telemetry. It answers this computer only.
 
@@ -64,6 +65,69 @@ Just run `Constellation-Setup`. Your settings, dashboards, history and sign-ins 
 they are. Setup switches off the old container (have Docker Desktop running that one time, so it can) and moves the
 old program files into `C:\Users\<you>\Constellation\old-docker-version`, which you can delete. After that you
 no longer need Docker Desktop for Constellation.
+
+## Install on Arch Linux
+Constellation is the same app on Linux: same pages, same settings file, same setup questions, asked in a
+terminal instead of a Windows wizard. It runs as a small service for your user only and opens in Chrome as an
+app window, so your Chrome sign-ins and the Text Request extension work exactly as on Windows.
+
+You need **Node.js 24 or newer** and a Chrome-type browser. Google Chrome (`google-chrome` from the AUR) is the
+one to use if you text with Text Request; Chromium, Brave, Edge and Vivaldi also work.
+
+**From a release (easiest)**
+1. Download `constellation-X.Y.Z-1-any.pkg.tar.zst` from this repository's **Releases** page.
+2. Install it:
+   ```
+   sudo pacman -U ~/Downloads/constellation-*-any.pkg.tar.zst
+   ```
+   pacman pulls in `nodejs` if you don't have it. Install `npm` too (`sudo pacman -S npm`) so setup can
+   fetch Salesforce's sign-in tool for you.
+3. Run setup in a terminal (or click **Constellation** in your app menu; the first time it opens a terminal for
+   this):
+   ```
+   constellation setup
+   ```
+   It asks the same short questions as the Windows installer: your name and email, your students (teammate's
+   setup file, your own report link, or practice students), Salesforce sign-in, calls, texts and Google
+   Calendar. Press Enter for the answer in [brackets]; every connection step can be skipped.
+
+**Or build it yourself** (on Arch, with `base-devel`, `nodejs`, `npm` and `git`):
+```
+git clone https://github.com/benmhsmith/constellation.git
+cd constellation
+./build/linux/build.sh
+sudo pacman -U dist/constellation-*-any.pkg.tar.zst
+constellation setup
+```
+
+**Update:** install the newer package the same way. Your settings stay; the next time you open Constellation it
+restarts itself on the new version.
+
+**Daily use on Linux:** open **Constellation** from your app menu, or run `constellation`. It starts with your
+desktop session (a systemd user service, `constellation.service`), so http://localhost:8080 is there whenever you
+want it. Linux keeps port 80 for the system, so the address has `:8080` on the end.
+
+| Command | What it does |
+|---|---|
+| `constellation` | Start it if needed, then open it |
+| `constellation setup` | The setup questions (again: answer yes to "Go through every connection step again?") |
+| `constellation signin` | Sign in to Salesforce again, or as someone else |
+| `constellation status` / `stop` / `start` / `restart` | What it says |
+| `constellation logs` | The last lines of its log (`journalctl --user -u constellation`) |
+
+Linux notes:
+- Your own files are in `~/Constellation` (the same layout as on Windows: `config/config.yaml`, `data/`,
+  `secrets/`, `.env`). The program is in `/usr/lib/constellation`. `sudo pacman -R constellation` removes the
+  program and keeps your files.
+- Salesforce sign-in: setup installs Salesforce's own `sf` tool for you in `~/.local/share/constellation/sf` if it
+  isn't on your computer yet (about 300 MB, from npm). Sign-ins are kept in `~/.sfdx` with a key file there, not
+  in the desktop keyring, so the background service can read them without a password prompt. Sign in through
+  `constellation signin` (or set `SF_USE_GENERIC_UNIX_KEYCHAIN=true` before running `sf` yourself).
+- Calls: Vonage offers its desktop app for Windows and Mac; I couldn't find a Linux one. The Call button opens a
+  `tel:` link, which your desktop hands to whatever app is set for phone links
+  (`xdg-mime default <app>.desktop x-scheme-handler/tel`). Without one, dial from the Vonage web app.
+- Another port: put `DASH_PORT=8090` in `~/Constellation/.env`, then `constellation restart`.
+- Another browser than the first one found: `CONSTELLATION_BROWSER=chromium constellation`.
 
 ## Daily use
 Double-click the **Constellation** icon on your desktop or in the Start menu. Constellation also starts quietly
@@ -203,7 +267,7 @@ Your own files are in `C:\Users\<you>\Constellation`. Nothing replaces them.
 
 ## Switch Salesforce org
 Settings → Salesforce sign-in → pick the sign-in (or demo) → Save.
-New org sign-in: `sf org login web --alias <org>` in PowerShell, then **Find my sign-in** in that card.
+New org sign-in: `sf org login web --alias <org>` in PowerShell (on Linux: `constellation signin`), then **Find my sign-in** in that card.
 
 ## How sign-ins are kept
 - Salesforce: by Salesforce's own sign-in tool, in the `.sfdx` folder of your Windows user. Constellation reads it
@@ -225,6 +289,13 @@ On Windows with Node.js 24 and Inno Setup 6: `./build/windows/build.ps1 -Version
 machine, clicks through the installer's pages with practice students (`build/windows/walk.ps1` writes every page
 into the build notes, with a picture), restarts the app, updates it and uninstalls it (`build/windows/smoke.ps1`).
 The pages are Pascal code at the end of `build/windows/constellation.iss`.
+
+## Build the Arch Linux package yourself
+On Arch with `base-devel`, `nodejs` and `npm`: `./build/linux/build.sh` writes `dist/constellation-<version>-1-any.pkg.tar.zst`
+(the PKGBUILD is `build/linux/PKGBUILD`; build.sh fills in the version from package.json). Every pull request builds it
+in a clean Arch container, then installs it, sets it up with practice students, stops, starts, updates and removes it
+(`build/linux/smoke.sh`). The Linux launcher is `build/linux/constellation` (a bash script) and the setup questions are
+`build/linux/setup.mjs`.
 
 ## License
 MIT. See [LICENSE](LICENSE). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

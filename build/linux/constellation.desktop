@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Constellation
+GenericName=Student outreach dashboard
+Comment=Your students, calls, texts, emails and calendar in one window
+Exec=constellation
+Icon=constellation
+Terminal=false
+Categories=Office;Education;
+Keywords=salesforce;students;outreach;dashboard;
+StartupNotify=true
+Actions=Setup;Restart;
+
+[Desktop Action Setup]
+Name=Set up again
+Exec=constellation setup-window
+
+[Desktop Action Restart]
+Name=Restart Constellation
+Exec=constellation restart

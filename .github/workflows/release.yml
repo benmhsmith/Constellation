@@ -1,7 +1,7 @@
 name: Release
 
 # To publish a version: push a tag like v0.9.0, or publish a release with that new tag on the Releases page.
-# Either way this builds the installer, tests it on Windows and attaches it to the release.
+# Either way this builds the Windows installer and the Arch Linux package, tests both and attaches them to the release.
 on:
   push:
     tags: ['v*.*.*']
@@ -34,6 +34,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: installer
+          path: dist
+      # The Arch Linux package (constellation-<version>-1-any.pkg.tar.zst and its .sha256), built and tested by CI.
+      - uses: actions/download-artifact@v4
+        with:
+          name: arch-package
           path: dist
       - name: Create the GitHub release
         env:
