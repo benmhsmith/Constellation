@@ -16,14 +16,15 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = process.env.CONSTELLATION_APP || path.dirname(HERE);
-const HOME = process.env.CONSTELLATION_HOME || path.join(os.homedir(), 'Constellation');
-const CFG = path.join(HOME, 'config', 'config.yaml');
-const SETTINGS = path.join(HOME, 'data', 'settings.json');
+// The launcher (`constellation setup`) decides where your files live, creates those folders and passes them on.
+const { CONFIG_FILE: CFG, DATA_DIR: DATA, ENV_FILE } = process.env;
+if (!CFG || !DATA || !ENV_FILE) { console.error('Run this through the launcher: constellation setup'); process.exit(1); }
+const SETTINGS = path.join(DATA, 'settings.json');
 const LAUNCHER = process.env.CONSTELLATION_LAUNCHER || 'constellation';
 // Salesforce's own sign-in tool, installed for you here if it is not on this computer yet.
 const SF_DIR = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'constellation', 'sf');
 const SF_ENV = { ...process.env, SF_USE_GENERIC_UNIX_KEYCHAIN: 'true', SF_DISABLE_TELEMETRY: 'true', SF_DISABLE_AUTOUPDATE: 'true' };
-const DOCS = process.env.CONSTELLATION_DOCS || '/usr/share/doc/constellation';
+const DOCS = '/usr/share/doc/constellation';
 const ALIAS = 'work-org';
 const DEFAULT_URL = 'https://login.salesforce.com';
 
@@ -43,13 +44,24 @@ if (opt.help) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf
 const tty = process.stdout.isTTY;
 const c = (n, t) => (tty ? `\x1b[${n}m${t}\x1b[0m` : t);
 const bold = (t) => c(1, t), dim = (t) => c(2, t), good = (t) => c(32, t), bad = (t) => c(31, t), head = (t) => c('1;36', t);
-// Lines are queued as they arrive, so answers piped in (or pasted several at once) are not lost.
+// In a terminal, each question gets its own line editor: what you type shows, Backspace and the arrow keys work,
+// and the keyboard is free again for the tools setup starts (npm, sf). Ctrl+C or Ctrl+D stops setup.
+function askTerminal(prompt) {
+  return new Promise((res) => {
+    const r = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let answered = false;
+    r.on('SIGINT', () => r.close());
+    r.on('close', () => { if (!answered) { console.log('\nSetup stopped. Run it again any time: constellation setup'); process.exit(130); } });
+    r.question(prompt, (a) => { answered = true; r.close(); res(a); });
+  });
+}
+// Piped answers are queued as they arrive, so none are lost.
 let rl = null;
 const lines = [], waiting = [];
 let ended = false;
 function nextLine() {
   if (!rl) {
-    rl = readline.createInterface({ input: process.stdin, terminal: !!process.stdin.isTTY });
+    rl = readline.createInterface({ input: process.stdin, terminal: false });
     rl.on('line', (l) => (waiting.length ? waiting.shift()(l) : lines.push(l)));
     rl.on('close', () => { ended = true; while (waiting.length) waiting.shift()(''); });
   }
@@ -59,9 +71,11 @@ function nextLine() {
 }
 async function ask(q, dflt = '') {
   if (AUTO) return dflt;
-  process.stdout.write(`${q}${dflt ? dim(` [${dflt}]`) : ''} `);
+  const prompt = `${q}${dflt ? dim(` [${dflt}]`) : ''} `;
+  if (process.stdin.isTTY && process.stdout.isTTY) return (await askTerminal(prompt)).trim() || dflt;
+  process.stdout.write(prompt);
   const a = (await nextLine()).trim();
-  if (!process.stdin.isTTY) process.stdout.write(`${a}\n`);
+  process.stdout.write(`${a}\n`);
   return a || dflt;
 }
 async function yes(q, dflt = true) {
@@ -101,10 +115,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const read = (f) => fs.readFileSync(f, 'utf8');
 function readJson(f) { try { return JSON.parse(read(f)); } catch { return null; } }
 function envPort() {
-  try { return (/^DASH_PORT=(\d+)/m.exec(read(path.join(HOME, '.env'))) || [])[1] || ''; } catch { return ''; }
+  try { return (/^DASH_PORT=(\d+)/m.exec(read(ENV_FILE)) || [])[1] || ''; } catch { return ''; }
 }
 function setEnvPort(port) {
-  const f = path.join(HOME, '.env');
+  const f = ENV_FILE;
   let t = ''; try { t = read(f); } catch { /* new */ }
   t = /^DASH_PORT=/m.test(t) ? t.replace(/^DASH_PORT=.*$/m, `DASH_PORT=${port}`) : `${t.trimEnd()}\nDASH_PORT=${port}\n`.trimStart();
   fs.writeFileSync(f, t, { mode: 0o600 });
@@ -198,20 +212,11 @@ async function main() {
   }
 
   console.log(bold('\nSet up Constellation'));
-  console.log(dim('Press Enter to take the answer in [brackets]. Your files go in ' + HOME));
+  console.log(dim('Press Enter to take the answer in [brackets]. Your settings go in ' + path.dirname(CFG)));
   let again = !existing;
   if (existing) {
     console.log(`\nConstellation is already set up on this computer. Your settings stay as they are.`);
     again = await yes('Go through every connection step again?', false);
-  }
-
-  fs.mkdirSync(path.join(HOME, 'config'), { recursive: true });
-  fs.mkdirSync(path.join(HOME, 'data'), { recursive: true });
-  fs.mkdirSync(path.join(HOME, 'secrets'), { recursive: true, mode: 0o700 });
-  // The guides, where the app's "README.md in your Constellation folder" hints point.
-  for (const f of ['README.md', 'SETUP-GOOGLE.md', 'TEAM-SETUP.md']) {
-    const from = path.join(DOCS, f), to = path.join(HOME, f);
-    try { if (fs.existsSync(from) && !fs.existsSync(to)) fs.symlinkSync(from, to); } catch { /* not important */ }
   }
 
   let mode = '', team = null, report = '', sfUrl = '';
@@ -297,7 +302,7 @@ async function main() {
   else if (cal.connected) ok(`Connected${cal.account ? ` as ${cal.account}` : ''}`);
   else {
     if (!cal.configured) {
-      note('Constellation needs a Google OAuth client file (Desktop app). A teammate can give you theirs. See SETUP-GOOGLE.md.');
+      note('Constellation needs a Google OAuth client file (Desktop app). A teammate can give you theirs. See ' + DOCS + '/SETUP-GOOGLE.md.');
       const f = String(opt['calendar-client'] ?? await ask('Where is that JSON file? (Enter to skip)'));
       if (f) {
         try { await api('POST', '/api/calendar/client', read(expand(f.replace(/^'(.*)'$/, '$1')))); ok('Google client file added'); }

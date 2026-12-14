@@ -116,9 +116,12 @@ want it. Linux keeps port 80 for the system, so the address has `:8080` on the e
 | `constellation logs` | The last lines of its log (`journalctl --user -u constellation`) |
 
 Linux notes:
-- Your own files are in `~/Constellation` (the same layout as on Windows: `config/config.yaml`, `data/`,
-  `secrets/`, `.env`). The program is in `/usr/lib/constellation`. `sudo pacman -R constellation` removes the
-  program and keeps your files.
+- Your own files are in the usual Linux folders, and only your account can open them: settings in
+  `~/.config/constellation` (`config.yaml`, `.env`), data and sign-ins in `~/.local/share/constellation` (`data/`,
+  `secrets/`), the log in `~/.local/state/constellation`. The program is in `/usr/lib/constellation`.
+  `sudo pacman -R constellation` removes the program and keeps your files.
+- To keep everything in one folder instead, as on Windows, set `CONSTELLATION_HOME` for your whole session (for
+  example in `~/.config/environment.d/constellation.conf`). An existing `~/Constellation` keeps working.
 - Salesforce sign-in: setup installs Salesforce's own `sf` tool for you in `~/.local/share/constellation/sf` if it
   isn't on your computer yet (about 300 MB, from npm). Sign-ins are kept in `~/.sfdx` with a key file there, not
   in the desktop keyring, so the background service can read them without a password prompt. Sign in through
@@ -126,7 +129,7 @@ Linux notes:
 - Calls: Vonage offers its desktop app for Windows and Mac; I couldn't find a Linux one. The Call button opens a
   `tel:` link, which your desktop hands to whatever app is set for phone links
   (`xdg-mime default <app>.desktop x-scheme-handler/tel`). Without one, dial from the Vonage web app.
-- Another port: put `DASH_PORT=8090` in `~/Constellation/.env`, then `constellation restart`.
+- Another port: put `DASH_PORT=8090` in `~/.config/constellation/.env`, then `constellation restart`.
 - Another browser than the first one found: `CONSTELLATION_BROWSER=chromium constellation`.
 
 ## Daily use

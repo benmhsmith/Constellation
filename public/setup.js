@@ -34,7 +34,7 @@ export async function settingsView(el) {
   };
   const code = (text) => h('span', { class: 'cmd' }, h('code', {}, text), copyBtn(text));
   const b = (t) => h('b', {}, t);
-  const more = (topic) => h('p', { class: 'muted small' }, `More detail: README.md in your Constellation folder, under "${topic}".`);
+  const more = (topic) => h('p', { class: 'muted small' }, `More detail: ${linux ? '/usr/share/doc/constellation/README.md' : 'README.md in your Constellation folder'}, under "${topic}".`);
 
   // ── live checks (run together, cards fill in as they return) ────
   const [who, logins, cols, cal] = await Promise.all([
@@ -271,7 +271,7 @@ export async function settingsView(el) {
   {
     const body = [];
     let status = 'todo', summary = 'Do you want your Google Calendar here?';
-    if (!calOn) { summary = 'Turned off in config.yaml'; body.push(h('p', { class: 'muted' }, 'Set panels.calendar.enabled: true in config\\config.yaml, then start Constellation again.')); } else {
+    if (!calOn) { summary = 'Turned off in config.yaml'; body.push(h('p', { class: 'muted' }, `Set panels.calendar.enabled: true in ${linux ? '~/.config/constellation/config.yaml' : 'config\\config.yaml'}, then start Constellation again.`)); } else {
       if (cal?.connected) { status = 'done'; summary = cal.demo ? 'Practice events (demo calendar)' : `Connected${cal.account ? ` · ${cal.account}` : ''}`; } else if (cal?.configured) summary = 'One click left: Connect';
       const file = h('input', { type: 'file', accept: '.json,application/json' });
       file.addEventListener('change', async () => {

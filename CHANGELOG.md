@@ -7,8 +7,11 @@ Constellation on Arch Linux.
 - New Arch package `constellation-<version>-1-any.pkg.tar.zst` (`build/linux/PKGBUILD`, built by `build/linux/build.sh`):
   the same app, run by the system's Node.js 24+ as a systemd user service, opened in Chrome as an app window.
   App-menu entry, icon, and a `constellation` command (`setup`, `signin`, `start`, `stop`, `restart`, `status`, `logs`).
-- `constellation setup` asks the Windows installer's questions in a terminal, writes `~/Constellation` in the same layout,
-  and can install Salesforce's `sf` tool for you. Options for a scripted setup: `--yes --students demo|team|own ...`.
+- `constellation setup` asks the Windows installer's questions in a terminal and can install Salesforce's `sf` tool for you. Options for a scripted setup: `--yes --students demo|team|own ...`.
+- Your files on Linux are in the usual folders: `~/.config/constellation`, `~/.local/share/constellation` and
+  `~/.local/state/constellation`. An existing `~/Constellation` keeps working where it is.
+- In a terminal, `constellation`, `setup`, `start` and `restart` open with a title drawn for that terminal: full color,
+  256 colors, 16 colors, no color or plain ASCII. `CONSTELLATION_HEADER=off` hides it.
 - Address on Linux is http://localhost:8080 (port 80 needs root there).
 - Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
   now says which system it runs on.

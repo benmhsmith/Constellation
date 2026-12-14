@@ -51,7 +51,7 @@ package() {
   install -d "$lib/app/config" "$lib/tools"
   cp -r server panels public node_modules package.json package-lock.json "$lib/app/"
   install -m644 config/config.example.yaml "$lib/app/config/"
-  install -m755 build/linux/setup.mjs "$lib/tools/setup.mjs"
+  install -m755 build/linux/setup.mjs build/linux/header.mjs "$lib/tools/"
   install -Dm755 build/linux/constellation "$pkgdir/usr/bin/constellation"
   install -Dm644 build/linux/constellation.service "$pkgdir/usr/lib/systemd/user/constellation.service"
   install -Dm644 build/linux/constellation.desktop "$pkgdir/usr/share/applications/constellation.desktop"

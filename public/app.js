@@ -528,7 +528,7 @@ async function docsView(el) {
   const input = h('input', { type: 'file', multiple: true, hidden: true });
   const drop = h('div', { class: 'drop', tabindex: '0', role: 'button', 'aria-label': 'Add files' },
     h('span', {}, 'Drop files here, or '), h('span', { class: 'drop-link' }, 'choose files'),
-    h('div', { class: 'muted small' }, 'PDFs, images and text open in the browser. Files stay in your Constellation folder.'));
+    h('div', { class: 'muted small' }, 'PDFs, images and text open in the browser. Files stay on this computer, with Constellation\'s data.'));
   const list = h('div', { class: 'box scroll-x' });
   el.append(h('div', { class: 'stack' }, drop, input, list));
 
