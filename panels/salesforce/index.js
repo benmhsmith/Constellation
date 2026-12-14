@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
-import { client, resetConnections } from './sf.js';
+import { client, forgetLogins, resetConnections } from './sf.js';
 import { store, today, nowStamp } from '../../server/core/store.js';
 import { log, errMsg } from '../../server/core/log.js';
 import { getSettings, saveSettings, merge } from '../../server/core/config.js';
@@ -399,6 +399,7 @@ export function router(ctx) {
   r.get('/logins', async (req, res) => {
     try {
       const { AuthInfo } = await import('@salesforce/core');
+      await forgetLogins();
       const list = await AuthInfo.listAllAuthorizations();
       res.json({ logins: list.map((a) => ({ username: a.username, aliases: a.aliases || [], instanceUrl: a.instanceUrl || '' })) });
     } catch (e) {
@@ -408,7 +409,7 @@ export function router(ctx) {
 
   // A sign-in made after Constellation started: drop the cached connections so the next call reads the new
   // sign-in from your user folder (.sfdx). The /host-auth copy only applies to the old container build.
-  r.post('/logins/refresh', (req, res) => {
+  r.post('/logins/refresh', async (req, res) => {
     const home = process.env.HOME || '';
     let copied = 0;
     for (const dir of ['.sfdx', '.sf']) {
@@ -423,7 +424,7 @@ export function router(ctx) {
         copied++;
       }
     }
-    resetConnections();
+    await resetConnections();
     res.json({ ok: true, copied });
   });
 

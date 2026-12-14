@@ -1,14 +1,18 @@
 // Salesforce access. Uses @salesforce/core (the library inside the official sf CLI)
 // to read the login you made with `sf org login web` on the host. Tokens stay in memory.
-import { Org } from '@salesforce/core';
+import { Org, StateAggregator } from '@salesforce/core';
 
 const conns = new Map();
-export function resetConnections() { conns.clear(); }
+// The library reads the sign-in files once and keeps that list for as long as the server runs, so a sign-in made
+// later is never seen. Forget the list, and the next lookup reads the files again.
+export const forgetLogins = () => StateAggregator.clearInstanceAsync();
+export async function resetConnections() { conns.clear(); await forgetLogins(); }
 
 async function connection(c) {
   const key = `${c.org}|${c.apiVersion || 'auto'}`;
   if (!conns.has(key)) {
     const p = (async () => {
+      await forgetLogins();
       const org = await Org.create({ aliasOrUsername: c.org });
       const cn = org.getConnection();
       const v = !c.apiVersion || c.apiVersion === 'auto' ? await cn.retrieveMaxApiVersion() : String(c.apiVersion);

@@ -392,7 +392,9 @@ async function calendarView(el) {
       try { location.href = (await api('/api/calendar/auth/start')).url; } catch (e) { connect.disabled = false; toast(e.message, 'bad', 8000); }
     });
     const form = h('div', { class: 'add-form', hidden: true },
-      h('p', { class: 'muted' }, 'Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
+      h('p', { class: 'muted' }, document.documentElement.dataset.platform === 'linux'
+        ? 'Choose your Google sign-in file (client_secret_….json, usually in Downloads), then click Connect. Or run constellation calendar in a terminal: it finds the file for you. Constellation can only read your events.'
+        : 'Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
       h('div', { class: 'add-row' }, file, added), connect);
     const add = h('button', { type: 'button', class: 'primary big' }, 'Add a calendar');
     add.addEventListener('click', () => { add.hidden = true; form.hidden = false; });
@@ -528,7 +530,7 @@ async function docsView(el) {
   const input = h('input', { type: 'file', multiple: true, hidden: true });
   const drop = h('div', { class: 'drop', tabindex: '0', role: 'button', 'aria-label': 'Add files' },
     h('span', {}, 'Drop files here, or '), h('span', { class: 'drop-link' }, 'choose files'),
-    h('div', { class: 'muted small' }, 'PDFs, images and text open in the browser. Files stay in your Constellation folder.'));
+    h('div', { class: 'muted small' }, 'PDFs, images and text open in the browser. Files stay on this computer, with Constellation\'s data.'));
   const list = h('div', { class: 'box scroll-x' });
   el.append(h('div', { class: 'stack' }, drop, input, list));
 

@@ -4,20 +4,41 @@
 #   constellation            make sure Constellation is running, then open it in a Chrome app window
 #   constellation setup      the short setup questions (the same ones the Windows installer asks)
 #   constellation signin     sign in to Salesforce again (or as someone else)
+#   constellation calendar   connect Google Calendar
 #   constellation start | stop | restart | status | logs | url | version
+#   constellation header     show the title (CONSTELLATION_HEADER=off hides it; see header.mjs for the other choices)
 #   constellation serve      run the server in this terminal (what the systemd user service runs)
 #
-# Where things live (the same layout as on Windows):
-#   program:     $CONSTELLATION_APP   (default /usr/lib/constellation): app/ and tools/
-#   your files:  $CONSTELLATION_HOME  (default ~/Constellation): config/config.yaml, data/, secrets/, .env
+# Where things live (the usual Linux folders; XDG_CONFIG_HOME, XDG_DATA_HOME and XDG_STATE_HOME are respected):
+#   program:   $CONSTELLATION_APP (default /usr/lib/constellation): app/ and tools/
+#   settings:  ~/.config/constellation: config.yaml, .env
+#   data:      ~/.local/share/constellation: data/, secrets/
+#   log:       ~/.local/state/constellation: server.log
+# Everything in one folder instead, as on Windows: set CONSTELLATION_HOME. A ~/Constellation folder that was
+# set up before these folders were used keeps working where it is.
 # The server runs as a systemd user service (constellation.service) and listens on this computer only.
 set -uo pipefail
 
 APP="${CONSTELLATION_APP:-/usr/lib/constellation}"
-HOME_DIR="${CONSTELLATION_HOME:-$HOME/Constellation}"
+# An XDG folder from the environment, or its default. The standard says to ignore relative paths.
+xdg() { if [[ ${1:-} == /* ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+CONFIG_DIR="$(xdg "${XDG_CONFIG_HOME:-}" "$HOME/.config")/constellation"
+SHARE_DIR="$(xdg "${XDG_DATA_HOME:-}" "$HOME/.local/share")/constellation"
+STATE_DIR="$(xdg "${XDG_STATE_HOME:-}" "$HOME/.local/state")/constellation"
+ENV_FILE="$CONFIG_DIR/.env"
+ONE_FOLDER="${CONSTELLATION_HOME:-}"
+if [[ -z $ONE_FOLDER && ! -f $CONFIG_DIR/config.yaml && -f $HOME/Constellation/config/config.yaml ]]; then
+  ONE_FOLDER="$HOME/Constellation"
+fi
+if [[ -n $ONE_FOLDER ]]; then
+  CONFIG_DIR="$ONE_FOLDER/config" SHARE_DIR="$ONE_FOLDER" STATE_DIR="$ONE_FOLDER/data" ENV_FILE="$ONE_FOLDER/.env"
+fi
+CONFIG="$CONFIG_DIR/config.yaml"
+DATA="$SHARE_DIR/data"
+SECRETS="$SHARE_DIR/secrets"
 NODE="${CONSTELLATION_NODE:-node}"
-LOG="$HOME_DIR/data/server.log"
-PIDFILE="$HOME_DIR/data/server.pid"
+LOG="$STATE_DIR/server.log"
+PIDFILE="$STATE_DIR/server.pid"
 UNIT=constellation.service
 # Linux does not let a normal program use port 80, so the address is http://localhost:8080 unless .env says otherwise.
 DEFAULT_PORT=8080
@@ -28,9 +49,11 @@ die()  { printf 'Constellation: %s\n' "$*" >&2; notify "$*"; exit 1; }
 notify() { [[ -t 2 ]] && return 0; command -v notify-send >/dev/null 2>&1 && notify-send -a Constellation -i constellation 'Constellation' "$1" 2>/dev/null; return 0; }
 
 version() { "$NODE" -p "require(process.argv[1]).version" "$APP/app/package.json" 2>/dev/null; }
+# The title, in a terminal only. Never a reason to stop: without it everything works the same.
+header() { if [[ -t 1 ]]; then "$NODE" "$APP/tools/header.mjs" "$(version)" 2>/dev/null; fi; return 0; }
 port() {
   local p=''
-  [[ -f "$HOME_DIR/.env" ]] && p=$(sed -n 's/^DASH_PORT=\([0-9][0-9]*\).*/\1/p' "$HOME_DIR/.env" | tail -n1)
+  [[ -f "$ENV_FILE" ]] && p=$(sed -n 's/^DASH_PORT=\([0-9][0-9]*\).*/\1/p' "$ENV_FILE" | tail -n1)
   printf '%s' "${p:-$DEFAULT_PORT}"
 }
 base() { local p; p=$(port); if [[ $p == 80 ]]; then printf 'http://localhost'; else printf 'http://localhost:%s' "$p"; fi; }
@@ -50,14 +73,25 @@ check_node() {
   [[ -f "$APP/app/server/index.js" ]] || die "Constellation is not completely installed ($APP/app is missing). Reinstall the package."
 }
 
+# Student data and sign-ins live here, so only you can open these folders.
+make_folders() {
+  mkdir -p "$CONFIG_DIR" "$DATA" "$SECRETS" "$STATE_DIR" || die "Could not create $CONFIG_DIR, $SHARE_DIR or $STATE_DIR"
+  chmod 700 "$CONFIG_DIR" "$DATA" "$SECRETS" "$STATE_DIR" 2>/dev/null || true
+}
+run_setup() {
+  check_node; make_folders
+  [[ " $* " == *' --yes '* || " $* " == *' --signin '* || " $* " == *' --calendar '* || " $* " == *' --help '* ]] || header
+  export CONFIG_FILE="$CONFIG" DATA_DIR="$DATA" SECRETS_DIR="$SECRETS" ENV_FILE
+  exec "$NODE" "$APP/tools/setup.mjs" "$@"
+}
+
 cmd_serve() {
   check_node
-  mkdir -p "$HOME_DIR/config" "$HOME_DIR/data" "$HOME_DIR/secrets"
-  chmod 700 "$HOME_DIR/secrets" 2>/dev/null || true
-  [[ -f "$HOME_DIR/config/config.yaml" ]] || die "Not set up yet. Run: constellation setup"
+  make_folders
+  [[ -f "$CONFIG" ]] || die "Not set up yet. Run: constellation setup"
   cd "$APP/app" || exit 1
   export NODE_ENV=production HOST=127.0.0.1 PORT="$(port)"
-  export CONFIG_FILE="$HOME_DIR/config/config.yaml" DATA_DIR="$HOME_DIR/data" SECRETS_DIR="$HOME_DIR/secrets" LOG_FILE="$LOG"
+  export CONFIG_FILE="$CONFIG" DATA_DIR="$DATA" SECRETS_DIR="$SECRETS" LOG_FILE="$LOG"
   export SF_DISABLE_LOG_FILE=true SF_DISABLE_TELEMETRY=true SF_DISABLE_AUTOUPDATE=true
   # Salesforce sign-ins are kept in ~/.sfdx, encrypted with a key file there, not in the desktop keyring:
   # the service has no keyring prompt to answer. `constellation signin` uses the same setting.
@@ -76,20 +110,20 @@ start_server() {
     systemctl --user restart "$UNIT" && return 0
   fi
   # No systemd user session (a container, or a minimal setup): run it in the background ourselves.
-  mkdir -p "$HOME_DIR/data"
+  make_folders
   setsid "$0" serve >/dev/null 2>&1 < /dev/null &
   echo $! > "$PIDFILE"
 }
 # Makes sure this install's server is running and answering. Quiet unless something is wrong.
 cmd_start() {
   check_node
-  [[ -f "$HOME_DIR/config/config.yaml" ]] || die "Not set up yet. Run: constellation setup"
+  [[ -f "$CONFIG" ]] || die "Not set up yet. Run: constellation setup"
   local want got p
   want=$(version); got=$(health); p=$(port)
   [[ -n $got && $got == "$want" ]] && return 0
   if [[ -n $got ]]; then stop_server; sleep 1; fi              # our own older copy, right after an update
   if port_busy "$p"; then stop_server; sleep 1; fi
-  port_busy "$p" && die "Another program is using port $p. Pick another with DASH_PORT=<port> in $HOME_DIR/.env, then run: constellation start"
+  port_busy "$p" && die "Another program is using port $p. Pick another with DASH_PORT=<port> in $ENV_FILE, then run: constellation start"
   start_server
   for _ in $(seq 1 80); do
     got=$(health)
@@ -129,11 +163,12 @@ in_terminal() {
 }
 
 cmd_default() {
-  if [[ ! -f "$HOME_DIR/config/config.yaml" ]]; then
+  if [[ ! -f "$CONFIG" ]]; then
     if [[ -t 0 ]]; then exec "$0" setup; fi
     in_terminal setup && exit 0
     die "Constellation is not set up yet. Open a terminal and run: constellation setup"
   fi
+  header
   cmd_start
   cmd_open
 }
@@ -141,17 +176,19 @@ cmd_default() {
 case "${1:-}" in
   '')            cmd_default ;;
   open)          cmd_start && cmd_open ;;
-  setup)         shift; check_node; exec "$NODE" "$APP/tools/setup.mjs" "$@" ;;
+  setup)         shift; run_setup "$@" ;;
   setup-window)  in_terminal setup || die "No terminal program found. Open a terminal and run: constellation setup" ;;
-  signin)        shift; check_node; exec "$NODE" "$APP/tools/setup.mjs" --signin "$@" ;;
+  signin)        shift; run_setup --signin "$@" ;;
+  calendar)      shift; run_setup --calendar "$@" ;;
   serve)         cmd_serve ;;
-  start)         cmd_start && say "Constellation is running at $(base)" ;;
+  start)         header; cmd_start && say "Constellation is running at $(base)" ;;
   stop)          stop_server; say "Constellation is stopped." ;;
-  restart)       stop_server; sleep 1; cmd_start && say "Constellation is running at $(base)" ;;
+  restart)       header; stop_server; sleep 1; cmd_start && say "Constellation is running at $(base)" ;;
   status)        v=$(health); if [[ -n $v ]]; then say "Running: v$v at $(base)"; else say "Not running. Installed: v$(version)"; exit 3; fi ;;
   logs)          if has_systemd; then journalctl --user -u "$UNIT" -n 100 --no-pager; else tail -n 100 "$LOG"; fi ;;
+  header)        header ;;
   url)           base; echo ;;
   version|-v|--version) version ;;
-  help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)             say "Unknown command: $1 (try: constellation help)"; exit 2 ;;
 esac
