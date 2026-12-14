@@ -14,6 +14,7 @@ rm -rf "$stage"; mkdir -p "$stage"
 # The source as it is in this folder (tracked files, including changes not committed yet).
 git ls-files -z | tar --null -T - -czf "$stage/constellation-$v.tar.gz" --transform "s,^,constellation-$v/,"
 sed "s/^pkgver=.*/pkgver=$v/" build/linux/PKGBUILD > "$stage/PKGBUILD"
+cp build/linux/constellation.install "$stage/"
 cd "$stage"
 PKGDEST="$root/dist" makepkg -f --cleanbuild "$@"
 ls -l "$root"/dist/*.pkg.tar.*

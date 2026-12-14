@@ -1,0 +1,13 @@
+# pacman runs these as root. Constellation runs as a service of your own account, so they only say what to run
+# as yourself (without sudo).
+
+post_upgrade() {
+  echo '>>> Constellation is updated. If it is running, restart it to use the new version:'
+  echo '>>>     constellation restart'
+}
+
+pre_remove() {
+  echo '>>> If you set up Constellation, stop it and stop it starting when you log in:'
+  echo '>>>     systemctl --user disable --now constellation'
+  echo '>>> Your own settings and data stay in ~/.config/constellation and ~/.local/share/constellation.'
+}

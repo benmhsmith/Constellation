@@ -13,6 +13,11 @@ desktop-file-validate /usr/share/applications/constellation.desktop
 test -x /usr/bin/constellation
 test -f /usr/lib/systemd/user/constellation.service
 
+step "Refuses to set up as root"
+out=$(constellation setup --yes --students demo 2>&1 || true)
+grep -q 'without sudo' <<<"$out"
+test ! -e /root/.config/constellation
+
 id tester >/dev/null 2>&1 || useradd -m tester
 as() { sudo -u tester -H bash -c "$1"; }
 v=$(node -p "require('/usr/lib/constellation/app/package.json').version")

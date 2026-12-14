@@ -15,6 +15,7 @@ optdepends=('google-chrome: open Constellation as an app window with your Chrome
             'xdg-utils: open sign-in pages in your browser'
             'libnotify: show a message when something goes wrong after starting it from the app menu')
 options=('!strip' '!debug')
+install=constellation.install
 source=("constellation-$pkgver.tar.gz")
 sha256sums=('SKIP')
 

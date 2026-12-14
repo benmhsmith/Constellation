@@ -16,6 +16,10 @@ Constellation on Arch Linux.
   path can have quotes, `~` or just the file name, Tab completes it, and a wrong one can be tried again.
 - Salesforce: a sign-in made while Constellation is running now works straight away. Before, the app kept saying
   "No authorization information found" until its server was restarted, even after **Find my sign-in**.
+- Linux: the background service no longer uses PrivateTmp, which failed to start on kernels without unprivileged user
+  namespaces (linux-hardened). `CONSTELLATION_HOME` and `XDG_*_HOME` set in your shell now reach the service.
+  `constellation` refuses to run as root (`sudo constellation setup` would have set it up for root). pacman says
+  what to run after an update and before removing it.
 - Address on Linux is http://localhost:8080 (port 80 needs root there).
 - Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
   now says which system it runs on.

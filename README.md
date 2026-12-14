@@ -120,9 +120,13 @@ Linux notes:
 - Your own files are in the usual Linux folders, and only your account can open them: settings in
   `~/.config/constellation` (`config.yaml`, `.env`), data and sign-ins in `~/.local/share/constellation` (`data/`,
   `secrets/`), the log in `~/.local/state/constellation`. The program is in `/usr/lib/constellation`.
-  `sudo pacman -R constellation` removes the program and keeps your files.
+  To remove it, first run `systemctl --user disable --now constellation` (as yourself), then
+  `sudo pacman -R constellation`. That removes the program and keeps your files.
+- After an update, run `constellation restart` (opening it from the app menu also does that).
+- Run `constellation` commands as yourself, never with `sudo`: your settings and sign-ins belong to your account.
 - To keep everything in one folder instead, as on Windows, set `CONSTELLATION_HOME` for your whole session (for
-  example in `~/.config/environment.d/constellation.conf`). An existing `~/Constellation` keeps working.
+  example in `~/.config/environment.d/constellation.conf`). An existing `~/Constellation` keeps working. If you set
+  it only in your shell, `constellation start` passes it on to the background service.
 - Salesforce sign-in: setup installs Salesforce's own `sf` tool for you in `~/.local/share/constellation/sf` if it
   isn't on your computer yet (about 300 MB, from npm). Sign-ins are kept in `~/.sfdx` with a key file there, not
   in the desktop keyring, so the background service can read them without a password prompt. Sign in through
