@@ -12,6 +12,8 @@ Constellation on Arch Linux.
   `~/.local/state/constellation`. An existing `~/Constellation` keeps working where it is.
 - In a terminal, `constellation`, `setup`, `start` and `restart` open with a title drawn for that terminal: full color,
   256 colors, 16 colors, no color or plain ASCII. `CONSTELLATION_HEADER=off` hides it.
+- `constellation calendar` connects Google Calendar. Setup finds Google's sign-in file in your Downloads folder; a typed
+  path can have quotes, `~` or just the file name, Tab completes it, and a wrong one can be tried again.
 - Address on Linux is http://localhost:8080 (port 80 needs root there).
 - Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
   now says which system it runs on.

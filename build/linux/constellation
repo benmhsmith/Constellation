@@ -4,6 +4,7 @@
 #   constellation            make sure Constellation is running, then open it in a Chrome app window
 #   constellation setup      the short setup questions (the same ones the Windows installer asks)
 #   constellation signin     sign in to Salesforce again (or as someone else)
+#   constellation calendar   connect Google Calendar
 #   constellation start | stop | restart | status | logs | url | version
 #   constellation header     show the title (CONSTELLATION_HEADER=off hides it; see header.mjs for the other choices)
 #   constellation serve      run the server in this terminal (what the systemd user service runs)
@@ -79,7 +80,7 @@ make_folders() {
 }
 run_setup() {
   check_node; make_folders
-  [[ " $* " == *' --yes '* || " $* " == *' --signin '* || " $* " == *' --help '* ]] || header
+  [[ " $* " == *' --yes '* || " $* " == *' --signin '* || " $* " == *' --calendar '* || " $* " == *' --help '* ]] || header
   export CONFIG_FILE="$CONFIG" DATA_DIR="$DATA" SECRETS_DIR="$SECRETS" ENV_FILE
   exec "$NODE" "$APP/tools/setup.mjs" "$@"
 }
@@ -178,6 +179,7 @@ case "${1:-}" in
   setup)         shift; run_setup "$@" ;;
   setup-window)  in_terminal setup || die "No terminal program found. Open a terminal and run: constellation setup" ;;
   signin)        shift; run_setup --signin "$@" ;;
+  calendar)      shift; run_setup --calendar "$@" ;;
   serve)         cmd_serve ;;
   start)         header; cmd_start && say "Constellation is running at $(base)" ;;
   stop)          stop_server; say "Constellation is stopped." ;;
@@ -187,6 +189,6 @@ case "${1:-}" in
   header)        header ;;
   url)           base; echo ;;
   version|-v|--version) version ;;
-  help|-h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)             say "Unknown command: $1 (try: constellation help)"; exit 2 ;;
 esac

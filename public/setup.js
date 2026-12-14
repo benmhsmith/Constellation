@@ -292,8 +292,8 @@ export async function settingsView(el) {
           cal.demo || cal.lists ? null : h('p', {}, connect),
           cal.demo ? null : h('p', {}, disc));
       } else {
-        body.push(h('p', { class: 'muted' }, 'Do you want your Google Calendar in Constellation? Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
-          field('Google OAuth client file (.json)', h('span', { class: 'f-inline' }, file, cal?.configured ? h('span', { class: 'status live' }, 'FILE ADDED') : null), 'Don\'t have the file? Skip this for now. Everything else works without it.'),
+        body.push(h('p', { class: 'muted' }, `Do you want your Google Calendar in Constellation? ${linux ? 'Choose your Google sign-in file (client_secret_….json, usually in Downloads), then click Connect. Or run constellation calendar in a terminal: it finds the file for you.' : 'Choose the Google OAuth client JSON file, then click Connect.'} Constellation can only read your events.`),
+          field(linux ? 'Google sign-in file' : 'Google OAuth client file (.json)', h('span', { class: 'f-inline' }, file, cal?.configured ? h('span', { class: 'status live' }, 'FILE ADDED') : null), 'Don\'t have the file? Skip this for now. Everything else works without it.'),
           h('p', {}, connect));
       }
       body.push(

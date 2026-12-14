@@ -35,9 +35,11 @@ If only **External** is offered (project not under your company's organization):
 
 ## 5. Connect
 Installing now? On the installer's **Calendar** page choose the downloaded JSON file, then click **Connect**.
+On Linux: leave the file in your Downloads folder and run `constellation calendar`. It finds the file and opens Google's page.
 Already installed? Open Constellation → **Settings → Google Calendar**, choose the file there, then **Connect**.
 
-By hand instead: save the file as `C:\Users\<you>\Constellation\secrets\google-oauth-client.json`.
+By hand instead: save the file as `C:\Users\<you>\Constellation\secrets\google-oauth-client.json`
+(Linux: `~/.local/share/constellation/secrets/google-oauth-client.json`).
 
 To disconnect: Calendar → **Disconnect**, or remove "Constellation" at https://myaccount.google.com/permissions
 

@@ -112,6 +112,7 @@ want it. Linux keeps port 80 for the system, so the address has `:8080` on the e
 | `constellation` | Start it if needed, then open it |
 | `constellation setup` | The setup questions (again: answer yes to "Go through every connection step again?") |
 | `constellation signin` | Sign in to Salesforce again, or as someone else |
+| `constellation calendar` | Connect Google Calendar. It finds Google's file in your Downloads folder |
 | `constellation status` / `stop` / `start` / `restart` | What it says |
 | `constellation logs` | The last lines of its log (`journalctl --user -u constellation`) |
 

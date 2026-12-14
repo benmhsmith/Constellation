@@ -10,6 +10,7 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export const DEFAULT_SALESFORCE_URL = 'https://login.salesforce.com';
 const ALIAS = 'work-org';
@@ -37,13 +38,57 @@ export function cleanSalesforceUrl(s) {
   const url = String(s ?? '').trim().replace(/\/$/, '');
   return /^https:\/\/[A-Za-z0-9.-]+\.salesforce\.com$/.test(url) ? url : DEFAULT_SALESFORCE_URL;
 }
-// A typed or dragged-in path: quotes around it and ~ are fine.
-const expand = (f) => path.resolve(String(f).trim().replace(/^'(.*)'$/, '$1').replace(/^~(?=$|\/)/, os.homedir()));
 const read = (f) => fs.readFileSync(f, 'utf8');
+const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } };
+const isFolder = (f) => { try { return fs.statSync(f).isDirectory(); } catch { return false; } };
+const list = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
+
+// ── files people point to ───────────────────────────────────────────
+export function downloadsFolder() {
+  try {
+    const dirs = read(path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'user-dirs.dirs'));
+    const d = /^XDG_DOWNLOAD_DIR="(.+)"/m.exec(dirs)?.[1].replace(/^\$HOME/, os.homedir());
+    if (d && isFolder(d)) return d;
+  } catch { /* not set */ }
+  return path.join(os.homedir(), 'Downloads');
+}
+export const shortPath = (f) => (f.startsWith(`${os.homedir()}/`) ? `~${f.slice(os.homedir().length)}` : f);
+// What someone typed, pasted or copied from a file manager, as a full path: quotes, backslashes, ~, $HOME and
+// file:// are fine, and a bare name is also looked for in the home and Downloads folders.
+export function findPath(typed) {
+  let f = String(typed ?? '').replace(/[\t\r\n]/g, '').trim();
+  const quoted = /^(['"])(.*)\1$/.exec(f);
+  if (quoted) f = quoted[2];
+  if (/^file:\/\//i.test(f)) { try { f = fileURLToPath(f); } catch { /* as typed */ } }
+  f = f.replace(/^(~|\$HOME|\$\{HOME\})(?=$|\/)/, () => os.homedir());
+  if (!f) return '';
+  for (const name of [f, f.replace(/\\(.)/g, '$1')]) {
+    for (const dir of [process.cwd(), os.homedir(), downloadsFolder()]) {
+      const full = path.resolve(dir, name);
+      if (fs.existsSync(full)) return full;
+    }
+  }
+  return path.resolve(f);
+}
+// The file that identifies Constellation to Google, as downloaded from Google Cloud or sent by a teammate.
+function isGoogleFile(f) {
+  try { if (fs.statSync(f).size > 20000) return false; } catch { return false; }
+  const j = readJson(f);
+  return !!(j?.installed?.client_id && j.installed.client_secret);
+}
+const googleFilesIn = (dir) => list(dir).filter((n) => /^(client_secret|google-oauth-client).*\.json$/i.test(n))
+  .map((n) => path.join(dir, n)).filter((f) => isFile(f) && isGoogleFile(f))
+  .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+// Google files in the places they usually are, newest first, each one once.
+export function findGoogleFiles() {
+  const seen = new Set();
+  return [downloadsFolder(), path.join(os.homedir(), 'Desktop'), path.join(os.homedir(), 'Documents'), os.homedir()]
+    .flatMap(googleFilesIn).filter((f) => { const id = readJson(f).installed.client_id; return !seen.has(id) && seen.add(id); });
+}
 function readJson(f) { try { return JSON.parse(read(f)); } catch { return null; } }
 // The contents of a teammate's setup file, or null when it is something else.
 export function readTeamFile(f) {
-  const j = readJson(expand(f));
+  const j = readJson(findPath(f));
   return j && j.constellationSetup === 1 ? j : null;
 }
 
@@ -201,7 +246,20 @@ export function createSetup({ config, data, envFile, app, launcher }) {
     calendar: {
       // { configured, connected, account }, or null when the Calendar menu is turned off.
       status: () => api('GET', '/api/calendar/status', undefined, 8000).catch(() => null),
-      addClientFile: (f) => api('POST', '/api/calendar/client', read(expand(f))),
+      // f: a path as typed, or a folder with the file in it.
+      async addClientFile(typed) {
+        let f = findPath(typed);
+        if (f && isFolder(f)) {
+          const [found] = googleFilesIn(f);
+          if (!found) throw new Error(`There is no Google sign-in file in ${shortPath(f)}.`);
+          f = found;
+        }
+        if (!f || !isFile(f)) throw new Error(`There is no file at ${shortPath(f || String(typed))}.`);
+        const j = readJson(f);
+        if (!j) throw new Error(`${path.basename(f)} is not a Google sign-in file.`);
+        await api('POST', '/api/calendar/client', j);
+        return f;
+      },
       // The Google page to open in a browser.
       async signInUrl() {
         const { url } = await api('GET', '/api/calendar/auth/start?return=installer');

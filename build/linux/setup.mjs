@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Constellation setup for Linux: the same short questions the Windows installer's pages ask, in a terminal.
-// Run by `constellation setup` (and `constellation signin` for the Salesforce step alone).
+// Run by `constellation setup` (`constellation signin` and `constellation calendar` run one step alone).
 // This file only asks and prints; the work itself is in setup-steps.mjs.
 //
 // Answers can also come as options (no questions asked), for a scripted install or the CI test:
@@ -13,7 +13,7 @@ import os from 'node:os';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createSetup, fromEnvironment, readTeamFile, STEPS, STUDENT_SOURCES, DEFAULT_SALESFORCE_URL } from './setup-steps.mjs';
+import { createSetup, findGoogleFiles, findPath, fromEnvironment, readTeamFile, shortPath, STEPS, STUDENT_SOURCES, DEFAULT_SALESFORCE_URL } from './setup-steps.mjs';
 
 const where = fromEnvironment(path.dirname(fileURLToPath(import.meta.url)));
 if (!where) { console.error('Run this through the launcher: constellation setup'); process.exit(1); }
@@ -38,14 +38,23 @@ const c = (n, t) => (tty ? `\x1b[${n}m${t}\x1b[0m` : t);
 const bold = (t) => c(1, t), dim = (t) => c(2, t), good = (t) => c(32, t), bad = (t) => c(31, t), head = (t) => c('1;36', t);
 // In a terminal, each question gets its own line editor: what you type shows, Backspace and the arrow keys work,
 // and the keyboard is free again for the tools setup starts (npm, sf). Ctrl+C or Ctrl+D stops setup.
-function askTerminal(prompt) {
+function askTerminal(prompt, completer) {
   return new Promise((res) => {
-    const r = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const r = readline.createInterface({ input: process.stdin, output: process.stdout, completer });
     let answered = false;
     r.on('SIGINT', () => r.close());
     r.on('close', () => { if (!answered) { console.log('\nSetup stopped. Run it again any time: constellation setup'); process.exit(130); } });
     r.question(prompt, (a) => { answered = true; r.close(); res(a); });
   });
+}
+// Tab completes folders and .json files, as in a shell.
+function completePath(line) {
+  const cut = line.lastIndexOf('/') + 1, typed = line.slice(0, cut), start = line.slice(cut);
+  let names = [];
+  try { names = fs.readdirSync(findPath(typed.replace(/^['"]/, '') || '.'), { withFileTypes: true }); } catch { /* no such folder */ }
+  const hits = names.filter((d) => d.name.startsWith(start) && (start.startsWith('.') || !d.name.startsWith('.')) && (d.isDirectory() || /\.json$/i.test(d.name)))
+    .map((d) => `${typed}${d.name}${d.isDirectory() ? '/' : ''}`);
+  return [line === '~' ? ['~/'] : hits, line];
 }
 // Piped answers are queued as they arrive, so none are lost.
 let rl = null;
@@ -61,10 +70,10 @@ function nextLine() {
   if (ended) return Promise.resolve('');
   return new Promise((r) => waiting.push(r));
 }
-async function ask(q, dflt = '') {
+async function ask(q, dflt = '', completer = undefined) {
   if (AUTO) return dflt;
   const prompt = `${q}${dflt ? dim(` [${dflt}]`) : ''} `;
-  if (process.stdin.isTTY && process.stdout.isTTY) return (await askTerminal(prompt)).trim() || dflt;
+  if (process.stdin.isTTY && process.stdout.isTTY) return (await askTerminal(prompt, completer)).trim() || dflt;
   process.stdout.write(prompt);
   const a = (await nextLine()).trim();
   process.stdout.write(`${a}\n`);
@@ -125,26 +134,49 @@ async function callsStep() {
   try { await setup.calls.save({ vonage, text }); ok('Saved'); } catch (e) { warn(e.message); }
 }
 
+// Google only lets apps in that bring a small file from Google. Offer the one that is already here; otherwise ask.
+async function googleFile() {
+  const add = async (f) => {
+    try { await setup.calendar.addClientFile(f); ok('Google sign-in file added'); return true; } catch (e) { warn(e.message); return false; }
+  };
+  if (opt['calendar-client'] !== undefined) { await add(String(opt['calendar-client'])); return; }
+  if (AUTO) return;
+  const found = findGoogleFiles();
+  if (found.length === 1) {
+    console.log(`  Found your Google sign-in file:\n  ${shortPath(found[0])}`);
+    if (await yes('Use it?') && await add(found[0])) return;
+  } else if (found.length) {
+    console.log('  Found these Google sign-in files, newest first:');
+    found.forEach((f, i) => console.log(`  ${i + 1}  ${shortPath(f)}`));
+    const pick = found[Number(await ask(`Which one? (1-${found.length}, or 0 for another file)`, '1')) - 1];
+    if (pick && await add(pick)) return;
+  } else {
+    note('Google Calendar needs a small sign-in file from Google, usually named client_secret_….json.');
+    note(`A teammate can send you theirs, or make one: ${DOCS}/SETUP-GOOGLE.md`);
+    note('Tip: save it in your Downloads folder and setup finds it by itself.');
+  }
+  while (!ended) {
+    const f = await ask('Path to the file (Tab completes it, Enter skips this step):', '', completePath);
+    if (!f || await add(f)) return;
+  }
+}
+
 async function calendarStep() {
   begin('calendar');
   let cal = await setup.calendar.status();
   if (!cal) { note('The Calendar menu is turned off in config.yaml.'); return; }
   if (cal.connected) { ok(`Connected${cal.account ? ` as ${cal.account}` : ''}`); return; }
   if (!cal.configured) {
-    note(`Constellation needs a Google OAuth client file (Desktop app). A teammate can give you theirs. See ${DOCS}/SETUP-GOOGLE.md.`);
-    const f = String(opt['calendar-client'] ?? await ask('Where is that JSON file? (Enter to skip)'));
-    if (f) {
-      try { await setup.calendar.addClientFile(f); ok('Google client file added'); } catch (e) { warn(e.message); }
-      cal = (await setup.calendar.status()) || cal;
-    }
+    await googleFile();
+    cal = (await setup.calendar.status()) || cal;
   }
-  if (!cal.configured || AUTO || !(await yes('Connect your Google Calendar now?'))) { note('Skipped. Later: Calendar → Add a calendar.'); return; }
+  if (!cal.configured || AUTO || !(await yes('Connect your Google Calendar now?'))) { note('Skipped. Later: constellation calendar'); return; }
   try {
     const url = await setup.calendar.signInUrl();
     if (!openUrl(url)) console.log(`  Open this address: ${url}`);
     console.log('  Approve on the Google page that opened. Waiting (up to 7 minutes) …');
     if (await setup.calendar.waitUntilConnected()) ok('Google Calendar is connected');
-    else warn('The Google sign-in did not finish. Later: Calendar → Add a calendar.');
+    else warn('The Google sign-in did not finish. Try again with: constellation calendar');
   } catch (e) { warn(e.message); }
 }
 
@@ -159,7 +191,7 @@ async function firstQuestions() {
   let source = String(opt.students ?? ''), team = null, report = '', url = '';
   while (!STUDENT_SOURCES.some((x) => x.id === source)) source = STUDENT_SOURCES[Number(await ask('Pick 1, 2 or 3:', '1')) - 1]?.id || '';
   while (source === 'team' && !team) {
-    team = readTeamFile(String(opt['team-file'] ?? await ask('Where is the setup file? (drag it here, or type its path)')));
+    team = readTeamFile(String(opt['team-file'] ?? await ask('Path to the setup file (Tab completes it):', '', completePath)));
     if (team) break;
     if (AUTO || opt['team-file'] || ended) quit('That is not a Constellation setup file.');
     warn('That is not a Constellation setup file. Try again.');
@@ -177,10 +209,10 @@ async function main() {
   if (!setup.isInstalled()) quit('Constellation is not completely installed. Reinstall the package.');
   const existing = setup.isSetUp();
 
-  if (opt.signin) {
+  if (opt.signin || opt.calendar) {
     if (!existing) quit('Not set up yet. Run: constellation setup');
     await setup.start();
-    await salesforceStep();
+    await (opt.calendar ? calendarStep() : salesforceStep());
     rl?.close(); return;
   }
 

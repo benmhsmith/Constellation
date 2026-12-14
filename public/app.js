@@ -392,7 +392,9 @@ async function calendarView(el) {
       try { location.href = (await api('/api/calendar/auth/start')).url; } catch (e) { connect.disabled = false; toast(e.message, 'bad', 8000); }
     });
     const form = h('div', { class: 'add-form', hidden: true },
-      h('p', { class: 'muted' }, 'Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
+      h('p', { class: 'muted' }, document.documentElement.dataset.platform === 'linux'
+        ? 'Choose your Google sign-in file (client_secret_….json, usually in Downloads), then click Connect. Or run constellation calendar in a terminal: it finds the file for you. Constellation can only read your events.'
+        : 'Choose the Google OAuth client JSON file, then click Connect. Constellation can only read your events.'),
       h('div', { class: 'add-row' }, file, added), connect);
     const add = h('button', { type: 'button', class: 'primary big' }, 'Add a calendar');
     add.addEventListener('click', () => { add.hidden = true; form.hidden = false; });
