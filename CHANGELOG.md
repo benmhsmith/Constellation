@@ -14,12 +14,14 @@ Constellation on Arch Linux.
   256 colors, 16 colors, no color or plain ASCII. `CONSTELLATION_HEADER=off` hides it.
 - `constellation calendar` connects Google Calendar. Setup finds Google's sign-in file in your Downloads folder; a typed
   path can have quotes, `~` or just the file name, Tab completes it, and a wrong one can be tried again.
+- Salesforce: a sign-in made while Constellation is running now works straight away. Before, the app kept saying
+  "No authorization information found" until its server was restarted, even after **Find my sign-in**.
 - Address on Linux is http://localhost:8080 (port 80 needs root there).
 - Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
   now says which system it runs on.
 - CI builds the package in a clean Arch container and installs, sets up, restarts, updates and removes it. Releases
   attach it next to the Windows installer.
-- Windows: no change beyond the Google sign-in page saying "setup window" instead of "installer window".
+- Windows: the Salesforce sign-in fix above, and the Google sign-in page says "setup window" instead of "installer window".
 ## v0.11.0 (2026-12-09)
 Calendars you subscribe to show up in Constellation. Text slides the Text Request panel out, with no new tab.
 

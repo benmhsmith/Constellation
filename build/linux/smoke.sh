@@ -35,6 +35,20 @@ curl -fsS http://127.0.0.1:8080/api/panels | grep -q '"platform":"linux"'
 curl -fsS http://127.0.0.1:8080/api/salesforce/roster | grep -q "students"   # practice students load
 curl -fsS http://127.0.0.1:8080/ | grep -qi '<html'
 
+step "A Salesforce sign-in made while Constellation runs is seen without a restart"
+logins() { curl -fsS http://127.0.0.1:8080/api/salesforce/logins; }
+logins | grep -q '"logins":\[\]'
+cat > /tmp/fake-login.mjs <<'JS'
+// A made-up sign-in, saved from another process the way `sf org login web` saves a real one.
+const { StateAggregator } = await import('/usr/lib/constellation/app/node_modules/@salesforce/core/lib/index.js');
+const s = await StateAggregator.getInstance();
+s.orgs.set('fake@example.com', { username: 'fake@example.com', orgId: '00D000000000001', accessToken: 'fake', instanceUrl: 'http://127.0.0.1:9' });
+await s.orgs.write('fake@example.com');
+await s.aliases.setAndSave('work-org', 'fake@example.com');
+JS
+as 'SF_USE_GENERIC_UNIX_KEYCHAIN=true SF_DISABLE_LOG_FILE=true node /tmp/fake-login.mjs'
+logins | grep -q '"aliases":\["work-org"\]'
+
 step "Stop and start"
 as 'constellation stop'
 as 'constellation status' && { echo "should be stopped"; exit 1; } || true
