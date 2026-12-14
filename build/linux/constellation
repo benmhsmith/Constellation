@@ -104,8 +104,26 @@ stop_server() {
   if [[ -f "$PIDFILE" ]]; then kill "$(cat "$PIDFILE")" 2>/dev/null; rm -f "$PIDFILE"; fi
   return 0
 }
+# The service starts outside your shell, so it does not see CONSTELLATION_HOME or XDG_*_HOME set there.
+# Hand on the ones that are set (a systemd drop-in next to your user units); remove it when none are.
+service_folders() {
+  local dir file want='' n v
+  dir="$(xdg "${XDG_CONFIG_HOME:-}" "$HOME/.config")/systemd/user/$UNIT.d"
+  file="$dir/folders.conf"
+  for n in CONSTELLATION_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME; do
+    v="${!n:-}"
+    [[ -n $v ]] || continue
+    v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//%/%%}
+    want+="Environment=\"$n=$v\""$'\n'
+  done
+  if [[ -z $want ]]; then rm -f "$file"; rmdir "$dir" 2>/dev/null; return 0; fi
+  want=$'# Written by `constellation start`: the folders your shell uses.\n[Service]\n'"$want"
+  [[ -f $file && $(<"$file")$'\n' == "$want" ]] && return 0
+  mkdir -p "$dir" && printf '%s' "$want" > "$file"
+}
 start_server() {
   if has_systemd; then
+    service_folders
     systemctl --user daemon-reload 2>/dev/null
     systemctl --user restart "$UNIT" && return 0
   fi
@@ -172,6 +190,14 @@ cmd_default() {
   cmd_start
   cmd_open
 }
+
+# Settings, sign-ins and the service belong to you, not to root: `sudo constellation setup` would put them in /root.
+case "${1:-}" in
+  version|-v|--version|help|-h|--help|url|status|header) ;;
+  *) if [[ $EUID -eq 0 && -z ${CONSTELLATION_ALLOW_ROOT:-} ]]; then
+       printf 'Constellation: run this as yourself, without sudo: constellation %s\n' "$*" >&2; exit 1
+     fi ;;
+esac
 
 case "${1:-}" in
   '')            cmd_default ;;

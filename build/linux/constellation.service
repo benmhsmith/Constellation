@@ -2,7 +2,6 @@
 # so it starts when you log in. It listens on 127.0.0.1 only. Logs: journalctl --user -u constellation
 [Unit]
 Description=Constellation (local student-outreach dashboard)
-After=network-online.target
 
 [Service]
 Type=simple
@@ -11,8 +10,8 @@ Restart=on-failure
 RestartSec=5
 # 3 = the port is taken by another program: retrying does not help.
 RestartPreventExitStatus=3
+# No PrivateTmp: in a user service it needs unprivileged user namespaces, which some kernels (linux-hardened) turn off.
 NoNewPrivileges=yes
-PrivateTmp=yes
 
 [Install]
 WantedBy=default.target
