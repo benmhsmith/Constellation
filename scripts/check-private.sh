@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fails if organization-specific or personal values appear in tracked files.
-# Extra patterns (one extended regex per line) can come from the PRIVATE_PATTERNS environment variable.
+# Organization names and domains are not listed here, so that this public file names no one: they come from
+# the PRIVATE_PATTERNS environment variable (one extended regex per line; in CI, the repository variable).
 set -euo pipefail
 patterns=(
-  'mycomputercareer'          # org domains
   '00O[A-Za-z0-9]{12,15}'     # real Salesforce report IDs (placeholders use X: 00OXXXXXXXXXXXXXXX)
   '[A-Za-z0-9_]+__c\.[A-Za-z0-9_]+__c'   # custom object.field API names
   '@agentforce\.com'
