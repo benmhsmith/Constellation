@@ -75,6 +75,16 @@ jobs:
       - name: Tools
         run: pacman -Syu --noconfirm --needed base-devel nodejs npm git curl desktop-file-utils
       - uses: actions/checkout@v4
+      # yay and paru "update" an installed package to any AUR package with the same name and a higher version.
+      # That is how an unrelated app called constellation replaced ours, so make sure nobody else uses our name.
+      - name: Package name is still ours (official repos and AUR)
+        run: |
+          name=$(sed -n 's/^pkgname=//p' build/linux/PKGBUILD)
+          if pacman -Si "$name" >/dev/null 2>&1; then echo "::error::The Arch repos now have a package called $name. Rename ours."; exit 1; fi
+          n=$(curl -fsS -m 30 "https://aur.archlinux.org/rpc/v5/info?arg[]=$name" | grep -o '"resultcount":[0-9]*' | cut -d: -f2) || n=''
+          if [ -z "$n" ]; then echo "::warning::Could not ask the AUR whether $name is taken."
+          elif [ "$n" != 0 ]; then echo "::error::The AUR now has a package called $name. Rename ours."; exit 1
+          else echo "$name is not used in the repos or the AUR."; fi
       - name: Build (as a normal user, as makepkg wants)
         run: |
           useradd -m builder

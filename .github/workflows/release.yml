@@ -35,7 +35,7 @@ jobs:
         with:
           name: installer
           path: dist
-      # The Arch Linux package (constellation-<version>-1-any.pkg.tar.zst and its .sha256), built and tested by CI.
+      # The Arch Linux package (constellation-desktop-<version>-1-any.pkg.tar.zst and its .sha256), built and tested by CI.
       - uses: actions/download-artifact@v4
         with:
           name: arch-package

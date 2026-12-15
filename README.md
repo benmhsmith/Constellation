@@ -75,10 +75,10 @@ You need **Node.js 24 or newer** and a Chrome-type browser. Google Chrome (`goog
 one to use if you text with Text Request; Chromium, Brave, Edge and Vivaldi also work.
 
 **From a release (easiest)**
-1. Download `constellation-X.Y.Z-1-any.pkg.tar.zst` from this repository's **Releases** page.
+1. Download `constellation-desktop-X.Y.Z-1-any.pkg.tar.zst` from this repository's **Releases** page.
 2. Install it:
    ```
-   sudo pacman -U ~/Downloads/constellation-*-any.pkg.tar.zst
+   sudo pacman -U ~/Downloads/constellation-desktop-*-any.pkg.tar.zst
    ```
    pacman pulls in `nodejs` if you don't have it. Install `npm` too (`sudo pacman -S npm`) so setup can
    fetch Salesforce's sign-in tool for you.
@@ -96,12 +96,21 @@ one to use if you text with Text Request; Chromium, Brave, Edge and Vivaldi also
 git clone https://github.com/benmhsmith/constellation.git
 cd constellation
 ./build/linux/build.sh
-sudo pacman -U dist/constellation-*-any.pkg.tar.zst
+sudo pacman -U dist/constellation-desktop-*-any.pkg.tar.zst
 constellation setup
 ```
 
 **Update:** install the newer package the same way. Your settings stay; the next time you open Constellation it
 restarts itself on the new version.
+
+**The package is called `constellation-desktop`.** The AUR has an unrelated app called `constellation` (a Java
+graph tool, version 3.x). Early builds of this package used that name, and AUR helpers such as `yay` and `paru`
+then "updated" to the other app during a system update. With the new name that can't happen, and your updates
+only ever come from this repository's Releases page. The command is still `constellation`.
+
+If you installed an earlier build, install the new package the same way and answer **y** when pacman asks to remove
+`constellation`. Your settings and data stay. If the other app already replaced it, remove that first
+(`sudo pacman -R constellation`), then install this package and run `constellation restart`.
 
 **Daily use on Linux:** open **Constellation** from your app menu, or run `constellation`. It starts with your
 desktop session (a systemd user service, `constellation.service`), so http://localhost:8080 is there whenever you
@@ -121,7 +130,7 @@ Linux notes:
   `~/.config/constellation` (`config.yaml`, `.env`), data and sign-ins in `~/.local/share/constellation` (`data/`,
   `secrets/`), the log in `~/.local/state/constellation`. The program is in `/usr/lib/constellation`.
   To remove it, first run `systemctl --user disable --now constellation` (as yourself), then
-  `sudo pacman -R constellation`. That removes the program and keeps your files.
+  `sudo pacman -R constellation-desktop`. That removes the program and keeps your files.
 - After an update, run `constellation restart` (opening it from the app menu also does that).
 - Run `constellation` commands as yourself, never with `sudo`: your settings and sign-ins belong to your account.
 - To keep everything in one folder instead, as on Windows, set `CONSTELLATION_HOME` for your whole session (for
@@ -304,7 +313,7 @@ into the build notes, with a picture), restarts the app, updates it and uninstal
 The pages are Pascal code at the end of `build/windows/constellation.iss`.
 
 ## Build the Arch Linux package yourself
-On Arch with `base-devel`, `nodejs` and `npm`: `./build/linux/build.sh` writes `dist/constellation-<version>-1-any.pkg.tar.zst`
+On Arch with `base-devel`, `nodejs` and `npm`: `./build/linux/build.sh` writes `dist/constellation-desktop-<version>-1-any.pkg.tar.zst`
 (the PKGBUILD is `build/linux/PKGBUILD`; build.sh fills in the version from package.json). Every pull request builds it
 in a clean Arch container, then installs it, sets it up with practice students, stops, starts, updates and removes it
 (`build/linux/smoke.sh`). The Linux launcher is `build/linux/constellation` (a bash script) and the setup questions are

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds the Arch Linux package: dist/constellation-<version>-1-any.pkg.tar.zst
+# Builds the Arch Linux package: dist/constellation-desktop-<version>-1-any.pkg.tar.zst
 # Run on Arch from anywhere in the repository (CI runs it in an archlinux container):
 #     ./build/linux/build.sh
 # Needs base-devel (makepkg), nodejs and npm. Install the result with:
-#     sudo pacman -U dist/constellation-*-any.pkg.tar.zst
+#     sudo pacman -U dist/constellation-desktop-*-any.pkg.tar.zst
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
