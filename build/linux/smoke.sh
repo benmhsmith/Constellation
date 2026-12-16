@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 # The real test of the Arch package, on a clean Arch machine (CI: the archlinux container, as root).
-# Installs dist/constellation-*.pkg.tar.zst, sets it up for a new user with practice students, checks it
+# Installs dist/constellation-desktop-*.pkg.tar.zst over an older build named constellation, sets it up for a new user with practice students, checks it
 # answers, stops and starts it, installs it again over itself (an update), then removes it.
 # There is no systemd user session in a container, so this also covers the launcher's fallback.
 set -euo pipefail
-pkg=$(ls dist/constellation-*-any.pkg.tar.zst | head -n1)
+pkg=$(ls dist/constellation-desktop-*-any.pkg.tar.zst | head -n1)
 step() { echo "== $*"; }
 
-step "Install $pkg"
-pacman -U --noconfirm "$pkg"
+step "Install $pkg over an older build that was still called constellation"
+# A stand-in for the old package: same name, same /usr/bin/constellation. makepkg won't run as root.
+id oldbuild >/dev/null 2>&1 || useradd -m oldbuild
+sudo -u oldbuild -H bash -c 'mkdir -p ~/old && cd ~/old && cat > PKGBUILD <<"PKG"
+pkgname=constellation
+pkgver=0.11.0
+pkgrel=1
+arch=(any)
+package() { install -d "$pkgdir/usr/bin"; printf "#!/bin/sh\necho old\n" > "$pkgdir/usr/bin/constellation"; chmod 755 "$pkgdir/usr/bin/constellation"; }
+PKG
+makepkg -f --noconfirm >/dev/null'
+pacman -U --noconfirm /home/oldbuild/old/constellation-0.11.0-1-any.pkg.tar.zst
+# pacman asks "Remove constellation?" (default No), so answer yes on purpose.
+pacman -U "$pkg" < <(yes y)
+pacman -Q constellation-desktop
+pacman -Q constellation && { echo "the old package should be gone"; exit 1; } || true
 desktop-file-validate /usr/share/applications/constellation.desktop
 test -x /usr/bin/constellation
 test -f /usr/lib/systemd/user/constellation.service
@@ -79,7 +93,7 @@ old 'constellation stop'
 
 step "Remove"
 as 'constellation stop'
-pacman -R --noconfirm constellation
+pacman -R --noconfirm constellation-desktop
 test ! -e /usr/bin/constellation
 as 'test -f ~/.config/constellation/config.yaml'   # your own files stay
 echo "All good."

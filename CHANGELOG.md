@@ -4,7 +4,7 @@ Full design history lives outside the repo. Each release's notes are on the GitH
 
 ## Unreleased
 Constellation on Arch Linux.
-- New Arch package `constellation-<version>-1-any.pkg.tar.zst` (`build/linux/PKGBUILD`, built by `build/linux/build.sh`):
+- New Arch package `constellation-desktop-<version>-1-any.pkg.tar.zst` (`build/linux/PKGBUILD`, built by `build/linux/build.sh`):
   the same app, run by the system's Node.js 24+ as a systemd user service, opened in Chrome as an app window.
   App-menu entry, icon, and a `constellation` command (`setup`, `signin`, `start`, `stop`, `restart`, `status`, `logs`).
 - `constellation setup` asks the Windows installer's questions in a terminal and can install Salesforce's `sf` tool for you. Options for a scripted setup: `--yes --students demo|team|own ...`.
@@ -20,6 +20,10 @@ Constellation on Arch Linux.
   namespaces (linux-hardened). `CONSTELLATION_HOME` and `XDG_*_HOME` set in your shell now reach the service.
   `constellation` refuses to run as root (`sudo constellation setup` would have set it up for root). pacman says
   what to run after an update and before removing it.
+- The Arch package is named `constellation-desktop`, not `constellation`: the AUR has an unrelated app called
+  `constellation` (3.x), and `yay`/`paru` replaced test builds with it during a system update. The new package
+  removes an old `constellation` build when you install it, and CI fails if the new name ever turns up in the Arch
+  repos or the AUR. The command, service and folders keep the name `constellation`.
 - Address on Linux is http://localhost:8080 (port 80 needs root there).
 - Settings words its Salesforce sign-in help for Linux (`constellation signin`) when running there. `/api/panels`
   now says which system it runs on.

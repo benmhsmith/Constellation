@@ -1,6 +1,11 @@
 # Arch Linux package for Constellation. Don't run makepkg here by hand: ./build.sh (next to this file)
-# fills in the version from package.json, packs the source and builds dist/constellation-<v>-1-any.pkg.tar.zst.
-pkgname=constellation
+# fills in the version from package.json, packs the source and builds dist/constellation-desktop-<v>-1-any.pkg.tar.zst.
+#
+# The package name must not be plain "constellation": the AUR already has an unrelated Java app by that name
+# (version 3.x). AUR helpers such as yay and paru match installed packages to the AUR by name, saw 3.x as newer than
+# ours and "updated" to it during a system update. Nothing in the official repos or the AUR is called
+# constellation-desktop (CI checks this on every build). The command, service and folders keep the name constellation.
+pkgname=constellation-desktop
 pkgver=0.0.0
 pkgrel=1
 pkgdesc='Local student-outreach dashboard: Salesforce report, calls, texts, email and Google Calendar in one window'
@@ -9,6 +14,9 @@ url='https://github.com/benmhsmith/constellation'
 license=('MIT')
 depends=('nodejs>=24' 'bash' 'curl')
 makedepends=('npm')
+# The older builds of this package were called "constellation", and the AUR app by that name installs
+# /usr/bin/constellation too. Declaring the conflict lets pacman offer to remove either one when installing this.
+conflicts=('constellation')
 optdepends=('google-chrome: open Constellation as an app window with your Chrome extensions and sign-ins (AUR)'
             'chromium: the same with Chromium'
             'npm: let setup install Salesforce'"'"'s sign-in tool (sf) for you'
@@ -61,5 +69,5 @@ package() {
   install -Dm644 public/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/constellation.png"
   install -Dm644 public/icon-192.png "$pkgdir/usr/share/icons/hicolor/192x192/apps/constellation.png"
   install -Dm644 -t "$pkgdir/usr/share/doc/constellation" README.md SETUP-GOOGLE.md TEAM-SETUP.md
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/constellation/LICENSE"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
